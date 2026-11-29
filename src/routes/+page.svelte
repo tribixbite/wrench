@@ -2,7 +2,6 @@
   import { Wrench, Car, Shield, Users, Zap, CheckCircle2, ArrowRight, MapPin } from 'lucide-svelte';
   import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
-  import { HIDE_DETAIL_BAY } from '$lib/features';
 
   const features = [
     {
@@ -32,9 +31,6 @@
     { label: 'Vehicle modification', sub: 'Lift kits, exhaust, intakes, and more' },
     { label: 'Vehicle Diagnostics', sub: 'Professional grade code scanning and repair instruction look up' },
     { label: 'Pre-purchase inspections', sub: "Know exactly what you're buying" },
-    ...(HIDE_DETAIL_BAY
-      ? []
-      : [{ label: 'DIY detailing & washing', sub: 'Proper detail bay with all supplies' }]),
     { label: "Wheel and Tire", sub: 'Tire and wheel balancing, seasonal tire change overs' }
   ];
 
@@ -47,9 +43,7 @@
     {
       num: '02',
       title: 'Flexibility',
-      body: HIDE_DETAIL_BAY
-        ? 'Hoist bays and flat bays. Book by the hour, the day, or the week. Schedule exactly what you need, when you need it, from your phone. If your timeline makes an unexpected detour, our team can help you find a time to finish your project.'
-        : 'Hoist bays, flat bays, detail bay. Book by the hour, the day, or the week. Schedule exactly what you need, when you need it, from your phone. If your timeline makes an unexpected detour, our team can help you find a time to finish your project.'
+      body: 'Hoist bays and flat bays. Book by the hour, the day, or the week. Schedule exactly what you need, when you need it, from your phone. If your timeline makes an unexpected detour, our team can help you find a time to finish your project.'
     },
     {
       num: '03',

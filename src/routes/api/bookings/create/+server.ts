@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types';
 import { json, error } from '@sveltejs/kit';
-import { square, LOCATION_ID, BAYS, BAY_VARIATIONS, BAY_HOURLY_RATE, BAY_TYPE_LABEL } from '$lib/server/square';
+import { square, LOCATION_ID, BAYS, BAY_VARIATIONS, BAY_HOURLY_RATE, BAY_TYPE_LABEL, getMembershipStatus } from '$lib/server/square';
 import { nanoid } from 'nanoid';
 import { BookingCreateBody } from '$lib/schemas/api';
 
@@ -31,6 +31,13 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (!locals.user) throw error(401, 'Not authenticated');
   if (!locals.user.squareCustomerId) {
     throw error(400, 'No Square customer ID on file — contact support so we can link your account');
+  }
+
+  // Membership is enforced here too, not just on the /app/reservations page,
+  // so the API can't be called directly to book (and charge) without one.
+  // In-person memberships are linked when the reservations page loads.
+  if ((await getMembershipStatus(locals.user.squareCustomerId)) !== 'active') {
+    throw error(403, 'An active membership is required to book a bay. Activate it from your dashboard.');
   }
 
   let body: unknown;

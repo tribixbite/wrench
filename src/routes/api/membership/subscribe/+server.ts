@@ -4,7 +4,7 @@
  * Purchases a membership for an already-registered user:
  *   1. Validate session and squareCustomerId
  *   2. Save card on file (from Web Payments SDK nonce)
- *   3. Create $10/month Square subscription
+ *   3. Create $9.95/month Square subscription
  *
  * On card/subscription failure, any created card is disabled before returning.
  */

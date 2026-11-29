@@ -37,7 +37,8 @@ export const lucia = new Lucia(adapter, {
       name: attributes.name,
       role: attributes.role,
       squareCustomerId: attributes.squareCustomerId,
-      emailVerified: attributes.emailVerified === 1
+      emailVerified: attributes.emailVerified === 1,
+      admitted: attributes.admitted === 1
     };
   }
 });
@@ -52,6 +53,8 @@ declare module 'lucia' {
       squareCustomerId: string | null;
       /** Stored as 0/1 in SQLite */
       emailVerified: number;
+      /** Passed the sign-up gate — stored as 0/1 (see schema.ts users.admitted) */
+      admitted: number;
     };
   }
 }

@@ -5,7 +5,7 @@
  *   1. Validate inputs
  *   2. Create Square customer
  *   3. Save card on file (from Web Payments SDK nonce)
- *   4. Create $10/month Square subscription (charges immediately)
+ *   4. Create $9.95/month Square subscription (charges immediately)
  *   5. Create local DB user
  *   6. Issue Lucia session cookie
  *   7. Send email verification link
@@ -24,7 +24,8 @@ import { nanoid } from 'nanoid';
 import { lucia } from '$lib/server/auth';
 import { square, LOCATION_ID } from '$lib/server/square';
 import { env } from '$env/dynamic/private';
-import { isAllowedEmail, isAdminEmail, ALLOWLIST_DENY_MSG } from '$lib/server/auth-allowlist';
+import { isAdminEmail, ALLOWLIST_DENY_MSG } from '$lib/server/auth-allowlist';
+import { canRegister } from '$lib/server/signup-gate';
 import { sendEmailVerification, sendRegistrationWelcome } from '$lib/server/email';
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
@@ -50,7 +51,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
   if (password.length < 8) {
     return json({ error: 'Password must be at least 8 characters.' }, { status: 400 });
   }
-  if (!isAllowedEmail(email)) {
+  if (!(await canRegister(email))) {
     return json({ error: ALLOWLIST_DENY_MSG }, { status: 403 });
   }
 
@@ -141,6 +142,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
     name,
     passwordHash,
     role: isAdminEmail(email) ? 'admin' : 'member',
+    admitted: 1, // passed the sign-up gate (canRegister) — can always log in
     squareCustomerId
   });
 

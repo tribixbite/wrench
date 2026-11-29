@@ -3,9 +3,9 @@ import { db } from '$lib/server/db';
 import { waitlist, users } from '$lib/server/schema';
 import { desc } from 'drizzle-orm';
 
-// Auth + role guard applied by +layout.server.ts
-export const load: PageServerLoad = async ({ locals }) => {
-
+// Auth + role guard applied by +layout.server.ts.
+// The sign-up switch lives on /app/admin/club (Club Management).
+export const load: PageServerLoad = async () => {
   const [waitlistEntries, allUsers] = await Promise.all([
     db.select().from(waitlist).orderBy(desc(waitlist.createdAt)),
     db

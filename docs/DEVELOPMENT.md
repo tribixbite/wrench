@@ -224,7 +224,6 @@ doesn't match, it returns 401 without processing.
 
 | Var | Purpose |
 |---|---|
-| `PUBLIC_HIDE_DETAIL_BAY=true` | Hide every mention of the Detail Bay (UI, SEO, emails) — useful if zoning or licensing is pending for that type |
 | `AUTH_ALLOWLIST=a@b.com,c@d.com` | Pre-launch lockdown: only listed emails can register/login. Empty = open registration. |
 
 ## 6. Running tests

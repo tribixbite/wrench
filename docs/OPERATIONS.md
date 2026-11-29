@@ -107,22 +107,15 @@ To bring it back online, reverse the toggle. Changes take effect immediately.
 > ⚠️ Flip **"Bookable online"** — NOT the generic "Bookable" toggle. Only the
 > former controls the online calendar.
 
-## Hide or un-hide the Detail Bay
+## Detail Bay (removed)
 
-The Detail Bay is currently hidden everywhere on the public site pending
-zoning approval for car-wash use. Square catalog + team member stay active
-behind the scenes.
+The Detail Bay has been removed from the site code — the site offers 4 hoist
+bays and 1 flat bay. The old `PUBLIC_HIDE_DETAIL_BAY` variable no longer does
+anything and can be deleted from Railway.
 
-**To bring it back (after zoning clears):**
-
-1. Railway → wrench-club project → **production** environment → **Variables**
-2. Find `PUBLIC_HIDE_DETAIL_BAY` → delete it (or set value to anything other
-   than `true`)
-3. Railway will redeploy automatically (~2 min)
-4. Repeat for the **staging** environment if you want it visible there too
-
-The Detail Bay reappears on /pricing, the bay-type picker, marketing copy,
-and the waitlist email template the moment the redeploy finishes.
+Bringing a detail bay back would be a code change: add it to the bay roster,
+variation IDs, rates and labels in `src/lib/server/square.ts`, the `bayType`
+enums in `src/lib/schemas/api.ts`, and the Pricing page.
 
 ## Grant someone admin
 

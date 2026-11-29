@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ShoppingBag, Tag, Gift, Shirt, ArrowRight, Wrench } from 'lucide-svelte';
+  import { ShoppingBag, ShoppingCart, Check, Gift, Shirt, ArrowRight, Wrench, MapPin } from 'lucide-svelte';
+  import { merchEnhance } from '$lib/merch-enhance';
   import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
   import { env } from '$env/dynamic/public';
@@ -13,9 +14,21 @@
       bays: CatalogItem[];
       allItems: CatalogItem[];
     };
+    form: { itemId?: string; error?: string; added?: boolean } | null;
   }
 
-  const { data }: Props = $props();
+  const { data, form }: Props = $props();
+
+  /** Use our product renders when an item has no photo uploaded in Square yet. */
+  function fallbackImage(name: string): string | undefined {
+    const n = name.toLowerCase();
+    if (/tee|shirt/.test(n)) return '/assets/merch/tshirt.webp';
+    if (/hat|cap|snapback/.test(n)) return '/assets/merch/snapback.webp';
+    if (n.includes('patch')) return '/assets/merch/patch.webp';
+    if (n.includes('sticker')) return '/assets/merch/sticker.webp';
+    if (n.includes('decal')) return '/assets/merch/decal.webp';
+    return undefined;
+  }
 
   /** Format price from cents to a readable string.
    *  Shows whole dollars for round amounts ($25) and cents for fractional ($9.95). */
@@ -34,7 +47,6 @@
   function categoryIcon(name: string) {
     const n = name.toLowerCase();
     if (n.includes('hoist')) return Wrench;
-    if (n.includes('detail')) return Tag;
     if (n.includes('gift') || n.includes('credit')) return Gift;
     return ShoppingBag;
   }
@@ -48,8 +60,8 @@
     { key: 'decal',   name: 'Vinyl Decal',    desc: 'Cut vinyl, 6" wide. Car-safe adhesive, outdoor rated.' },
   ];
 
-  const hasMerch = data.merch.length > 0;
-  const hasBays = data.bays.length > 0;
+  const hasMerch = $derived(data.merch.length > 0);
+  const hasBays = $derived(data.bays.length > 0);
 </script>
 
 <svelte:head>
@@ -82,26 +94,37 @@
       <div class="bays-grid">
         {#each data.bays as item}
           {@const Icon = categoryIcon(item.name)}
-          {@const isHourly = item.variations.length > 3 && item.variations.every(v => /\d+\s+Hours?/i.test(v.name))}
-          {@const cheapest = item.variations.reduce((min, v) => v.priceCents > 0 && v.priceCents < min ? v.priceCents : min, Number.POSITIVE_INFINITY)}
+          {@const shown = item.variations.filter(v => v.priceCents > 0 && !/\bhold\b/i.test(v.name))}
+          {@const hourVars = shown.filter(v => /^\s*\d+\s+Hours?\b/i.test(v.name))}
+          {@const otherVars = shown.filter(v => !hourVars.includes(v))}
+          {@const isHourly = hourVars.length >= 2}
+          {@const cheapest = hourVars.reduce((min, v) => Math.min(min, Math.round(v.priceCents / parseInt(v.name, 10))), Number.POSITIVE_INFINITY)}
           <div class="bay-card card">
-            <div class="bay-icon">
-              <Icon size={22} />
+            <div class="bay-head">
+              <div class="bay-icon">
+                <Icon size={22} />
+              </div>
+              <h3 class="bay-name">{item.name}</h3>
             </div>
             <div class="bay-body">
-              <h3 class="bay-name">{item.name}</h3>
               {#if item.description}
                 <p class="bay-desc">{item.description}</p>
               {/if}
               <div class="variations">
                 {#if isHourly && cheapest !== Number.POSITIVE_INFINITY}
                   <div class="variation-row">
-                    <span class="variation-name">Hourly · book 1–8 hours</span>
-                    <span class="variation-price">From {formatPrice(cheapest, item.variations[0].currency)}/hr</span>
+                    <span class="variation-name">Hourly · book 1–{hourVars.length} hours</span>
+                    <span class="variation-price">From {formatPrice(cheapest, hourVars[0].currency)}/hr</span>
                   </div>
+                  {#each otherVars as v}
+                    <div class="variation-row">
+                      <span class="variation-name">{v.name}</span>
+                      <span class="variation-price">{formatPrice(v.priceCents, v.currency)}</span>
+                    </div>
+                  {/each}
                   <a href="/app/reservations" class="bay-cta">Reserve a Bay <ArrowRight size={14} /></a>
                 {:else}
-                  {#each item.variations as v}
+                  {#each shown as v}
                     <div class="variation-row">
                       <span class="variation-name">{v.name}</span>
                       <span class="variation-price">{formatPrice(v.priceCents, v.currency)}</span>
@@ -134,25 +157,81 @@
     </div>
 
     {#if hasMerch}
+      <p class="pickup-note">
+        <MapPin size={16} /> Online orders are <strong>pickup only</strong> at 522 Stocking Ave NW.
+        We'll let you know when your order is ready.
+      </p>
       <div class="items-grid">
         {#each data.merch as item}
-          <div class="item-card card">
-            <div class="item-icon">
-              <Shirt size={22} />
-            </div>
+          {@const buyable = item.variations.filter(v => v.priceCents > 0)}
+          {@const available = buyable.filter(v => !v.soldOut)}
+          {@const img = item.imageUrl ?? fallbackImage(item.name)}
+          {@const prices = buyable.map(v => v.priceCents)}
+          <div class="item-card card merch-card">
+            {#if img}
+              <div class="merch-render">
+                <img src={img} alt={item.name} class="merch-img" loading="lazy" width="800" height="800" />
+              </div>
+            {:else}
+              <div class="item-icon"><Shirt size={22} /></div>
+            {/if}
             <div class="item-body">
-              <h3 class="item-name">{item.name}</h3>
+              <div class="merch-title-row">
+                <h3 class="item-name">{item.name}</h3>
+                {#if prices.length}
+                  <span class="variation-price">
+                    {Math.min(...prices) === Math.max(...prices) ? '' : 'From '}{formatPrice(Math.min(...prices), buyable[0].currency)}
+                  </span>
+                {/if}
+              </div>
               {#if item.description}
                 <p class="item-desc">{item.description}</p>
               {/if}
-              <div class="variations">
-                {#each item.variations as v}
-                  <div class="variation-row">
-                    <span class="variation-name">{v.name}</span>
-                    <span class="variation-price">{formatPrice(v.priceCents, v.currency)}</span>
+
+              {#if available.length === 0}
+                <div class="coming-badge"><span>{buyable.length ? 'Sold out' : 'In store only'}</span></div>
+              {:else}
+                <form method="POST" action="?/add" class="buy-form" use:merchEnhance>
+                  <input type="hidden" name="itemId" value={item.id} />
+                  {#if buyable.length > 1}
+                    <label class="field">
+                      <span>Size / option</span>
+                      <select name="variationId" required>
+                        {#each buyable as v}
+                          <option value={v.id} disabled={v.soldOut} selected={v.id === available[0].id}>
+                            {v.name} · {formatPrice(v.priceCents, v.currency)}{v.soldOut ? ' (sold out)' : ''}
+                          </option>
+                        {/each}
+                      </select>
+                    </label>
+                  {:else}
+                    <input type="hidden" name="variationId" value={available[0].id} />
+                    <div class="field">
+                      <span>Size / option</span>
+                      <div class="static-option">{available[0].name} · {formatPrice(available[0].priceCents, available[0].currency)}</div>
+                    </div>
+                  {/if}
+                  <label class="field qty">
+                    <span>Qty</span>
+                    <input type="number" name="quantity" value="1" min="1" max="10" required />
+                  </label>
+                  <div class="buy-actions">
+                    <button type="submit" class="btn btn-primary buy-btn">
+                      <ShoppingCart size={16} /> Add to cart
+                    </button>
+                    <button type="submit" formaction="?/buy" class="btn btn-outline buy-btn">
+                      <ShoppingBag size={16} /> Buy now
+                    </button>
                   </div>
-                {/each}
-              </div>
+                </form>
+                {#if form?.error && form.itemId === item.id}
+                  <p class="buy-error" role="alert">{form.error}</p>
+                {:else if form?.added && form.itemId === item.id}
+                  <p class="buy-added" role="status">
+                    <Check size={15} /> Added to cart · <a href="/store/cart">View cart</a>
+                  </p>
+                {/if}
+              {/if}
             </div>
           </div>
         {/each}
@@ -289,8 +368,15 @@
   .bay-card {
     padding: 1.5rem;
     display: flex;
+    flex-direction: column;
     gap: 1rem;
-    align-items: flex-start;
+  }
+
+  /* Icon + title on one line */
+  .bay-head {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
   }
 
   .bay-icon {
@@ -306,22 +392,31 @@
     flex-shrink: 0;
   }
 
+  /* Description centred across the full card; prices pinned to the bottom */
   .bay-body {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bay-body .variations {
+    margin-top: auto;
   }
 
   .bay-name {
     font-size: 1.0625rem;
     font-weight: 700;
     color: var(--text-primary);
-    margin: 0 0 0.375rem;
+    margin: 0;
+    line-height: 1.3;
   }
 
   .bay-desc {
     font-size: 0.875rem;
     color: var(--text-secondary);
     line-height: 1.6;
-    margin: 0 0 0.875rem;
+    margin: 0 0 1rem;
+    text-align: center;
   }
 
   /* Merch cards */
@@ -367,6 +462,121 @@
     transition: transform 0.4s ease;
   }
 
+  .merch-card {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .merch-card .item-body {
+    padding: 1.25rem 1.75rem 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .merch-card .item-icon {
+    margin: 1.75rem 1.75rem 0;
+  }
+
+  .merch-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+  }
+
+  .pickup-note {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    color: var(--text-secondary);
+    font-size: 0.9375rem;
+    margin: -1rem 0 2rem;
+  }
+
+  .pickup-note :global(svg) {
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .buy-form {
+    display: grid;
+    /* minmax(0, …) stops a long option label from widening the column */
+    grid-template-columns: minmax(0, 1fr) 5rem;
+    gap: 0.75rem;
+    margin-top: auto;
+    padding-top: 0.75rem;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
+  }
+
+  .field select,
+  .field input,
+  .static-option {
+    width: 100%;
+    box-sizing: border-box;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+    font: inherit;
+    font-size: 0.9375rem;
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 500;
+    color: var(--text-primary);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.625rem;
+    min-width: 0;
+  }
+
+  .buy-actions {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.625rem;
+  }
+
+  .buy-btn {
+    justify-content: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .buy-error {
+    color: #f87171;
+    font-size: 0.875rem;
+    margin: 0.5rem 0 0;
+  }
+
+  .buy-added {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--success);
+    font-size: 0.875rem;
+    margin: 0.5rem 0 0;
+  }
+
+  .buy-added a {
+    color: var(--accent-text);
+  }
+
+  .merch-card:hover .merch-img,
   .item-card.placeholder:hover .merch-img {
     transform: scale(1.03);
   }
@@ -435,6 +645,7 @@
   .bay-cta {
     display: inline-flex;
     align-items: center;
+    align-self: center;
     gap: 0.375rem;
     margin-top: 0.625rem;
     padding: 0.375rem 0;

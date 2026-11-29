@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LayoutDashboard, CalendarDays, User, LogOut, ShieldCheck, MailCheck, X, List, Newspaper } from 'lucide-svelte';
+  import { LayoutDashboard, CalendarDays, CalendarRange, User, LogOut, ShieldCheck, MailCheck, X, List, Newspaper, SlidersHorizontal } from 'lucide-svelte';
   import { page } from '$app/stores';
 
   interface Props {
@@ -61,6 +61,15 @@
           <span>Admin</span>
         </div>
         <a
+          href="/app/admin/club"
+          class="sidebar-link sidebar-sub"
+          class:active={$page.url.pathname === '/app/admin/club'}
+          aria-current={$page.url.pathname === '/app/admin/club' ? 'page' : undefined}
+        >
+          <SlidersHorizontal size={17} />
+          <span>Club Management</span>
+        </a>
+        <a
           href="/app/admin"
           class="sidebar-link sidebar-sub"
           class:active={$page.url.pathname === '/app/admin'}
@@ -68,6 +77,15 @@
         >
           <List size={17} />
           <span>Waitlist</span>
+        </a>
+        <a
+          href="/app/admin/schedule"
+          class="sidebar-link sidebar-sub"
+          class:active={$page.url.pathname === '/app/admin/schedule'}
+          aria-current={$page.url.pathname === '/app/admin/schedule' ? 'page' : undefined}
+        >
+          <CalendarRange size={17} />
+          <span>Bay Schedule</span>
         </a>
         <a
           href="/app/admin/media"
@@ -357,6 +375,8 @@
     }
 
     .sidebar-link span { display: none; }
+    /* Admin heading collapses to its shield icon so the admin links fit */
+    .sidebar-section span { display: none; }
 
     .sidebar-link.active {
       border-width: 1px;

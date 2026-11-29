@@ -56,11 +56,11 @@
   const safeHost     = clean(hostUrl);
   const safeDomains  = clean(domains);
   // Tag length capped to keep the data clean — short SHAs, version strings, etc.
-  const safeTag      = clean(buildId).slice(0, 32);
+  const safeTag      = $derived(clean(buildId).slice(0, 32));
 
   const hostAttr     = safeHost    ? ` data-host-url="${safeHost}"` : '';
   const domainsAttr  = safeDomains ? ` data-domains="${safeDomains}"` : '';
-  const tagAttr      = safeTag     ? ` data-tag="${safeTag}"` : '';
+  const tagAttr      = $derived(safeTag ? ` data-tag="${safeTag}"` : '');
 </script>
 
 <svelte:head>

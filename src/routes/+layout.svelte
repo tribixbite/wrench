@@ -9,7 +9,7 @@
   import { watchSystemPreference } from '$lib/stores/theme';
 
   interface Props {
-    data: { user: App.Locals['user']; buildId: string };
+    data: { user: App.Locals['user']; buildId: string; cartCount: number };
     children: import('svelte').Snippet;
   }
 
@@ -29,7 +29,7 @@
 <Analytics buildId={data.buildId} />
 <a href="#main-content" class="skip-link">Skip to content</a>
 {#if !hideChrome}
-  <Header user={data.user} />
+  <Header user={data.user} cartCount={data.cartCount} />
 {/if}
 
 <main id="main-content">

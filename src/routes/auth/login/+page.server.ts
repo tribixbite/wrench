@@ -5,7 +5,7 @@ import { db } from '$lib/server/db';
 import { users } from '$lib/server/schema';
 import { eq } from 'drizzle-orm';
 import { Argon2id } from 'oslo/password';
-import { isAllowedEmail, ALLOWLIST_DENY_MSG } from '$lib/server/auth-allowlist';
+import { canSignIn, ALLOWLIST_DENY_MSG } from '$lib/server/auth-allowlist';
 
 export const load: PageServerLoad = async ({ locals }) => {
   // Redirect already-logged-in users
@@ -22,12 +22,6 @@ export const actions: Actions = {
       return fail(400, { error: 'Email and password are required.' });
     }
 
-    // Pre-launch gate — refuse logins not on the allowlist (covers existing
-    // accounts seeded for testing too — they get locked out until launch).
-    if (!isAllowedEmail(email)) {
-      return fail(403, { error: ALLOWLIST_DENY_MSG });
-    }
-
     const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
     if (!user) {
@@ -39,6 +33,14 @@ export const actions: Actions = {
     const valid = await new Argon2id().verify(user.passwordHash, password).catch(() => false);
     if (!valid) {
       return fail(401, { error: 'Incorrect email or password.' });
+    }
+
+    // Pre-launch gate — accounts that weren't admitted through the sign-up
+    // gate (seeded test accounts, etc.) stay locked out unless listed in
+    // AUTH_ALLOWLIST. Checked after the password so it can't be used to
+    // probe which emails have accounts.
+    if (!canSignIn(user.email, user.admitted === 1)) {
+      return fail(403, { error: ALLOWLIST_DENY_MSG });
     }
 
     const session = await lucia.createSession(user.id, {});

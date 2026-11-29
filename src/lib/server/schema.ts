@@ -13,6 +13,10 @@ export const users = sqliteTable('users', {
   squareCustomerId: text('square_customer_id'),
   /** 1 once the user clicks the verification link */
   emailVerified: integer('email_verified').notNull().default(0),
+  /** 1 = passed the sign-up gate (on AUTH_ALLOWLIST or registered while an admin
+   *  had sign-ups open). Admitted accounts can always log in, even after
+   *  sign-ups close. 0 = pre-gate/test accounts — still subject to the allowlist. */
+  admitted: integer('admitted').notNull().default(0),
   createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`)
 });
 
@@ -87,6 +91,15 @@ export const mediaArticles = sqliteTable('media_articles', {
   /** Full HTML body for newsletter type — supports inline images and rich formatting */
   body: text('body'),
   createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`)
+});
+
+/** Admin-controlled runtime settings (key/value), e.g. the sign-up gate. */
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  /** Email of the admin who last changed it — shown in the admin panel */
+  updatedBy: text('updated_by'),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`)
 });
 
 export type User = typeof users.$inferSelect;

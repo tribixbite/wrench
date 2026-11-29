@@ -1,13 +1,15 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { Menu, X, ChevronRight, Gauge } from 'lucide-svelte';
+  import { Menu, X, ChevronRight, Gauge, ShoppingCart } from 'lucide-svelte';
   import { fly, slide } from 'svelte/transition';
 
   interface Props {
     user?: { name: string; email: string; role: string } | null;
+    /** Merch items in the cart — the cart icon only shows when this is > 0. */
+    cartCount?: number;
   }
 
-  const { user = null }: Props = $props();
+  const { user = null, cartCount = 0 }: Props = $props();
 
   let mobileOpen = $state(false);
   let scrolled = $state(false);
@@ -61,6 +63,12 @@
 
     <!-- Desktop CTA -->
     <div class="hidden md:flex items-center gap-3">
+      {#if cartCount > 0}
+        <a href="/store/cart" class="cart-link" aria-label="Cart, {cartCount} item{cartCount === 1 ? '' : 's'}">
+          <ShoppingCart size={20} />
+          <span class="cart-badge">{cartCount}</span>
+        </a>
+      {/if}
       {#if user}
         <a href="/app/dashboard" class="nav-link text-sm font-medium">Dashboard</a>
         <form method="POST" action="/auth/logout" style="display:contents">
@@ -79,9 +87,16 @@
       {/if}
     </div>
 
-    <!-- Mobile Hamburger -->
+    <!-- Mobile cart + hamburger -->
+    <div class="md:hidden flex items-center gap-1">
+    {#if cartCount > 0}
+      <a href="/store/cart" class="cart-link" onclick={closeMobile} aria-label="Cart, {cartCount} item{cartCount === 1 ? '' : 's'}">
+        <ShoppingCart size={20} />
+        <span class="cart-badge">{cartCount}</span>
+      </a>
+    {/if}
     <button
-      class="md:hidden hamburger-btn"
+      class="hamburger-btn"
       onclick={() => (mobileOpen = !mobileOpen)}
       aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
       aria-expanded={mobileOpen}
@@ -93,6 +108,7 @@
         <Menu size={22} />
       {/if}
     </button>
+    </div>
   </div>
 
   <!-- Mobile Menu — animated -->
@@ -197,6 +213,36 @@
 
   .nav-link:hover::after,
   .nav-link.active::after { width: 100%; }
+
+  /* ── Cart icon ──────────────────────────────────────── */
+  .cart-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    color: #a0a0a0;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .cart-link:hover { color: #f0f0f0; }
+
+  .cart-badge {
+    position: absolute;
+    top: 0;
+    right: -2px;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: #d80b7a;
+    color: #fff;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+    text-align: center;
+  }
 
   /* ── Hamburger ──────────────────────────────────────── */
   .hamburger-btn {

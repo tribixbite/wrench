@@ -2,12 +2,9 @@
  * Reservations page tests — bay-type pills, hour selector, slot loading.
  * Uses shared auth state from global-setup (no per-test registration).
  *
- * Production layout: 2 hoist + 3 flat + 1 detail = 6 bays, 1-8 hr durations.
- *
- * Tests currently run against staging, which is wired to:
- *   - Square sandbox   → 2 flat bays (not 3)
- *   - HIDE_DETAIL_BAY=true → Detail Bay suppressed until zoning clears
- * Re-add the Detail and Flat Bay 3 assertions when both conditions reverse.
+ * Production layout: 4 hoist + 1 flat = 5 bays, 1-8 hr durations.
+ * Staging uses the Square sandbox roster: 2 hoist + 2 flat.
+ * The Detail Bay was removed from the site entirely.
  */
 import { test, expect } from '@playwright/test';
 import { gotoOrSkipIfCloudflare } from './helpers';
@@ -42,7 +39,7 @@ test.describe('Reservations page (authenticated)', () => {
     await expect(page.locator('body')).toContainText('Hoist Bay');
     await expect(page.locator('body')).toContainText('$25/hr');
     await expect(page.locator('body')).toContainText('$35/hr');
-    // Detail Bay intentionally hidden on staging per PUBLIC_HIDE_DETAIL_BAY.
+    // The Detail Bay was removed from the site entirely.
     await expect(page.locator('body')).not.toContainText('Detail Bay');
   });
 
@@ -84,7 +81,7 @@ test.describe('Reservations page (authenticated)', () => {
     await gotoOrSkipIfCloudflare(page, '/app/reservations');
     const body = page.locator('body');
     await expect(body).toContainText(
-      /Loading availability|No availability|Available Times|Flat Bay \d|Hoist Bay \d|Detail Bay \d|temporarily unavailable/i,
+      /Loading availability|No availability|Available Times|Flat Bay \d|Hoist Bay \d|temporarily unavailable/i,
       { timeout: 15_000 }
     );
   });

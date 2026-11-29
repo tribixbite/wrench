@@ -5,7 +5,7 @@ import { users } from '$lib/server/schema';
 import { eq } from 'drizzle-orm';
 import { authLimiter, verifyResendLimiter, membershipLimiter, waitlistLimiter } from '$lib/server/rate-limit';
 import { dev } from '$app/environment';
-import { isAllowedEmail, isAdminEmail } from '$lib/server/auth-allowlist';
+import { canSignIn, isAdminEmail } from '$lib/server/auth-allowlist';
 import { env } from '$env/dynamic/private';
 
 // Initialize DB tables on first server request
@@ -85,9 +85,10 @@ export const handle: Handle = async ({ event, resolve }) => {
       });
     }
 
-    // Pre-launch gate — invalidate sessions whose email isn't on the allowlist.
-    // Existing test sessions get logged out on next request once AUTH_ALLOWLIST is set.
-    if (user && !isAllowedEmail(user.email)) {
+    // Pre-launch gate — invalidate sessions for accounts that are neither on
+    // the allowlist nor admitted through the sign-up gate. Members who joined
+    // while an admin had sign-ups open keep their session after it closes.
+    if (user && !canSignIn(user.email, user.admitted)) {
       await lucia.invalidateSession(session!.id);
       const blankCookie = lucia.createBlankSessionCookie();
       event.cookies.set(blankCookie.name, blankCookie.value, {
@@ -156,7 +157,10 @@ export const handle: Handle = async ({ event, resolve }) => {
       `frame-src ${squareFrame}`,
       "object-src 'none'",
       "base-uri 'self'",
-      "form-action 'self'"
+      // Merch "Buy for pickup" posts to /store?/buy, which 303-redirects to a
+      // Square-hosted checkout (square.link → checkout.square.site). Browsers
+      // apply form-action to that redirect, so both hosts must be allowed.
+      "form-action 'self' https://square.link https://checkout.square.site"
     ].join('; ')
   );
 

@@ -77,7 +77,7 @@
         <h3>Billing</h3>
         <p>
           Membership is billed monthly at the rate displayed during signup
-          (currently <strong>$10/month</strong>). Your membership auto-renews
+          (currently <strong>$9.95/month</strong>). Your membership auto-renews
           on the same date each month and your card on file is charged
           automatically. All billing is processed by Square.
         </p>

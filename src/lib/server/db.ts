@@ -115,6 +115,19 @@ async function ensureTables() {
       created_at INTEGER DEFAULT (unixepoch())
     )
   `);
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_by TEXT,
+      updated_at INTEGER DEFAULT (unixepoch())
+    )
+  `);
+  // Backfill: users.admitted (sign-up gate) — existing rows default to 0, so
+  // pre-existing/test accounts keep their current allowlist behaviour.
+  try {
+    await client.execute(`ALTER TABLE users ADD COLUMN admitted INTEGER NOT NULL DEFAULT 0`);
+  } catch { /* column already exists */ }
   // Backfill: add article_type and body to existing media_articles tables
   try {
     await client.execute(`ALTER TABLE media_articles ADD COLUMN article_type TEXT NOT NULL DEFAULT 'link'`);

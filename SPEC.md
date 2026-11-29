@@ -271,7 +271,7 @@ Registration is currently **gated** via the `AUTH_ALLOWLIST` env var. Do not cle
 - [ ] Confirm `EMAIL_FROM` domain is verified in Resend and sending works end-to-end
 - [ ] Confirm `DATABASE_URL` points to production Turso (not a local SQLite file)
 - [ ] Set `AUTH_ADMIN_EMAILS` to the full team email list in production
-- [ ] Decide on `PUBLIC_HIDE_DETAIL_BAY` — set `true` if car-wash zoning is still pending, leave blank to show the Detail Bay
+- [x] Detail Bay removed from the site entirely (4 hoist bays + 1 flat bay); `PUBLIC_HIDE_DETAIL_BAY` no longer exists
 
 #### Content & Legal
 - [ ] All public pages reviewed and copy finalized (Home, Pricing, Membership, About, Store, Media)

@@ -63,7 +63,7 @@
   <div class="admin-header">
     <div>
       <p class="admin-label">Admin Panel</p>
-      <h1 class="admin-title font-display">Club Management</h1>
+      <h1 class="admin-title font-display">Waitlist &amp; Members</h1>
     </div>
     <div class="stats-row">
       <div class="stat-pill">

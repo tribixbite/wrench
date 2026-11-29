@@ -4,7 +4,7 @@
 
   interface Bay {
     id: string;
-    type: 'flat' | 'hoist' | 'detail';
+    type: 'flat' | 'hoist';
     label: string;
     status: 'available' | 'occupied' | 'reserved';
   }
@@ -40,7 +40,7 @@
   };
 
   const typeLabel = (t: Bay['type']) =>
-    t === 'flat' ? 'Flat' : t === 'hoist' ? 'Hoist' : 'Detail';
+    t === 'flat' ? 'Flat' : 'Hoist';
 
   onMount(() => {
     const source = new EventSource('/api/bays/stream');

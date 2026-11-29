@@ -6,11 +6,11 @@ import { BAYS, BAY_HOURLY_RATE, BAY_TYPE_LABEL, LOCATION_ID } from '$lib/server/
 export const load: PageServerLoad = async ({ locals }) => {
   if (!locals.user) throw redirect(303, '/auth/login?next=/app/reservations');
 
-  // Membership required to access bay reservations
-  const { getMembershipStatus } = await import('$lib/server/square');
-  const membershipStatus = locals.user.squareCustomerId
-    ? await getMembershipStatus(locals.user.squareCustomerId)
-    : 'inactive';
+  // Membership required to access bay reservations. resolveMembership also
+  // picks up (and links) a membership bought in person under the same
+  // verified email — see $lib/server/membership-link.ts.
+  const { resolveMembership } = await import('$lib/server/membership-link');
+  const { status: membershipStatus } = await resolveMembership(locals.user);
   if (membershipStatus === 'inactive') {
     throw redirect(303, '/app/dashboard?membership=required');
   }

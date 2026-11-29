@@ -1,5 +1,6 @@
 import type { LayoutServerLoad } from './$types';
 import { env } from '$env/dynamic/private';
+import { cartCount } from '$lib/server/merch';
 
 /**
  * Layout-wide server data:
@@ -11,7 +12,8 @@ import { env } from '$env/dynamic/private';
  *                 plumbing it through layout data is the SvelteKit-idiomatic
  *                 way to expose a private env var to a client-rendered tag.
  */
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals, cookies }) => {
   const sha = env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7) ?? '';
-  return { user: locals.user, buildId: sha };
+  // Merch cart item count for the header icon (cookie only — no Square call).
+  return { user: locals.user, buildId: sha, cartCount: cartCount(cookies) };
 };

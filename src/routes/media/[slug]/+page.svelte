@@ -251,6 +251,23 @@
     font-weight: 700;
   }
 
+  /* Newsletters pasted from email (Square Marketing / Gmail) carry inline
+     text colors like rgb(34,34,34) that assume a white background and vanish
+     in dark mode. Ignore pasted text colors so everything follows the site
+     theme. Links keep their own accent color via the rule above. */
+  .newsletter-body :global(:not(a)[style*="color"]) {
+    color: inherit !important;
+  }
+  .newsletter-body :global(:is(h1, h2, h3, h4, h5, h6)[style*="color"]),
+  .newsletter-body :global(:is(h1, h2, h3, h4, h5, h6) [style*="color"]),
+  .newsletter-body :global(td[style*="font-size:28px"]),
+  .newsletter-body :global(:is(strong, b)[style*="color"]) {
+    color: var(--text-primary) !important;
+  }
+  .newsletter-body :global(a[style*="color"]) {
+    color: var(--accent-text) !important;
+  }
+
   .newsletter-body :global(hr) {
     border: none;
     border-top: 1px solid var(--border);

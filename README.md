@@ -51,9 +51,9 @@ orders, payments, cards, subscriptions.
   `bookings.create`, so the flow pre-checks `searchAvailability`, auto-refunds
   if the booking fails after payment succeeds, and tags each booking's
   `customerNote` with the payment ID so cancel-with-refund can find it.
-- **Feature flags at every boundary** — e.g. `PUBLIC_HIDE_DETAIL_BAY=true`
-  cascades through UI, SEO meta, JSON-LD structured data, and email
-  templates in one env-var flip (and back).
+- **Admin-controlled sign-up gate** — an "open sign-ups" switch in the admin
+  panel lets anyone register for a set window (e.g. during an event), on top
+  of the `AUTH_ALLOWLIST` access list.
 - **Env-switched bay roster** — `BAYS` and `BAY_VARIATIONS` swap between
   production (6 bays) and Square sandbox (5 bays) automatically based on
   `SQUARE_ENVIRONMENT`, so staging can run end-to-end against sandbox

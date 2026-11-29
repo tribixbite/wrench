@@ -52,21 +52,22 @@ import {
 } from '../square';
 
 // ---------------------------------------------------------------------------
-// BAYS — production layout: 2 hoist + 3 flat + 1 detail
+// BAYS — this suite runs with SQUARE_ENVIRONMENT=sandbox: 2 hoist + 2 flat
+// (production is 4 hoist + 1 flat). No Detail Bay in either.
 // ---------------------------------------------------------------------------
 
 describe('BAYS', () => {
-  it('has 6 entries with ids 1-6', () => {
-    expect(BAYS).toHaveLength(6);
-    expect(BAYS.map(b => b.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
+  it('has 4 sandbox entries with ids 1-4', () => {
+    expect(BAYS).toHaveLength(4);
+    expect(BAYS.map(b => b.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
   });
 
-  it('has 2 hoist, 3 flat, 1 detail', () => {
+  it('has 2 hoist, 2 flat, and no detail bay', () => {
     const counts = BAYS.reduce<Record<string, number>>((acc, b) => {
       acc[b.type] = (acc[b.type] ?? 0) + 1;
       return acc;
     }, {});
-    expect(counts).toEqual({ hoist: 2, flat: 3, detail: 1 });
+    expect(counts).toEqual({ hoist: 2, flat: 2 });
   });
 
   it('every team member ID is unique and prefixed with "TM"', () => {
@@ -78,7 +79,7 @@ describe('BAYS', () => {
 
 describe('BAY_TEAM_MEMBERS', () => {
   it('mirrors BAYS by id', () => {
-    expect(Object.keys(BAY_TEAM_MEMBERS)).toHaveLength(6);
+    expect(Object.keys(BAY_TEAM_MEMBERS)).toHaveLength(4);
     for (const bay of BAYS) {
       expect(BAY_TEAM_MEMBERS[bay.id]).toBe(bay.teamMemberId);
     }
@@ -90,12 +91,12 @@ describe('BAY_TEAM_MEMBERS', () => {
 // ---------------------------------------------------------------------------
 
 describe('BAY_VARIATIONS', () => {
-  it('has all three bay types', () => {
-    expect(Object.keys(BAY_VARIATIONS).sort()).toEqual(['detail', 'flat', 'hoist']);
+  it('has both bay types (flat, hoist)', () => {
+    expect(Object.keys(BAY_VARIATIONS).sort()).toEqual(['flat', 'hoist']);
   });
 
   it('each type has 8 hourly variations (1-8)', () => {
-    for (const type of ['flat', 'detail', 'hoist'] as const) {
+    for (const type of ['flat', 'hoist'] as const) {
       const hours = Object.keys(BAY_VARIATIONS[type]).map(Number).sort((a, b) => a - b);
       expect(hours).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     }
@@ -103,7 +104,7 @@ describe('BAY_VARIATIONS', () => {
 
   it('all variation IDs are non-empty strings, distinct across types', () => {
     const seen = new Set<string>();
-    for (const type of ['flat', 'detail', 'hoist'] as const) {
+    for (const type of ['flat', 'hoist'] as const) {
       for (let h = 1; h <= 8; h++) {
         const id = BAY_VARIATIONS[type][h];
         expect(typeof id).toBe('string');
@@ -116,27 +117,23 @@ describe('BAY_VARIATIONS', () => {
 });
 
 // ---------------------------------------------------------------------------
-// BAY_HOURLY_RATE — pricing tiers (Hoist > Detail > Flat)
+// BAY_HOURLY_RATE — pricing tiers (Hoist > Flat)
 // ---------------------------------------------------------------------------
 
 describe('BAY_HOURLY_RATE', () => {
-  it('uses the published $25 / $30 / $35 hourly tiers', () => {
+  it('uses the published $25 / $35 hourly tiers', () => {
     expect(BAY_HOURLY_RATE.flat).toBe(25);
-    expect(BAY_HOURLY_RATE.detail).toBe(30);
     expect(BAY_HOURLY_RATE.hoist).toBe(35);
   });
 
-  it('hoist is the priciest, flat the cheapest', () => {
-    expect(BAY_HOURLY_RATE.hoist).toBeGreaterThan(BAY_HOURLY_RATE.detail);
-    expect(BAY_HOURLY_RATE.detail).toBeGreaterThan(BAY_HOURLY_RATE.flat);
+  it('hoist is pricier than flat', () => {
+    expect(BAY_HOURLY_RATE.hoist).toBeGreaterThan(BAY_HOURLY_RATE.flat);
   });
 });
 
 describe('BAY_TYPE_LABEL', () => {
   it('has a human label for every bay type', () => {
-    expect(BAY_TYPE_LABEL.flat).toBe('Flat Bay');
-    expect(BAY_TYPE_LABEL.detail).toBe('Detail Bay');
-    expect(BAY_TYPE_LABEL.hoist).toBe('Hoist Bay');
+    expect(BAY_TYPE_LABEL).toEqual({ flat: 'Flat Bay', hoist: 'Hoist Bay' });
   });
 });
 

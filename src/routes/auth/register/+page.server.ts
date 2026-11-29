@@ -7,7 +7,8 @@ import { eq } from 'drizzle-orm';
 import { Argon2id } from 'oslo/password';
 import { nanoid } from 'nanoid';
 import { sendEmailVerification, sendRegistrationWelcome } from '$lib/server/email';
-import { isAllowedEmail, isAdminEmail, ALLOWLIST_DENY_MSG } from '$lib/server/auth-allowlist';
+import { isAdminEmail, ALLOWLIST_DENY_MSG } from '$lib/server/auth-allowlist';
+import { canRegister } from '$lib/server/signup-gate';
 import { env as privateEnv } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
 
@@ -33,8 +34,9 @@ export const actions: Actions = {
       return fail(400, { error: 'Password must be at least 8 characters.', fields: { firstName, lastName, email } });
     }
 
-    // Pre-launch gate — refuse registrations not on the allowlist.
-    if (!isAllowedEmail(email)) {
+    // Pre-launch gate — refuse registrations not on the allowlist, unless an
+    // admin has opened sign-ups (e.g. for an event). See signup-gate.ts.
+    if (!(await canRegister(email))) {
       return fail(403, { error: ALLOWLIST_DENY_MSG, fields: { name, email } });
     }
 
@@ -80,6 +82,7 @@ export const actions: Actions = {
       name,
       passwordHash,
       role: isAdminEmail(email) ? 'admin' : 'member',
+      admitted: 1, // passed the sign-up gate (canRegister) — can always log in
       squareCustomerId
     });
 

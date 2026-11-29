@@ -2,9 +2,8 @@
   import { Zap, Calendar, Clock, ArrowRight, CheckCircle2, Info } from 'lucide-svelte';
   import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
-  import { HIDE_DETAIL_BAY } from '$lib/features';
 
-  const allBayTypes = [
+  const bayTypes = [
     {
       id: 'flat',
       icon: '🔧',
@@ -19,23 +18,6 @@
         'WiFi and smart TV'
       ],
       rate: '$25',
-      rateUnit: '/ hour',
-      rateSecondary: 'Book 1–8 hours · 3 bays available',
-      rateNote: 'Hourly / Daily / Weekly'
-    },
-    {
-      id: 'detail',
-      icon: '✨',
-      name: 'Detail Bay',
-      description: 'Dedicated wash and detail station with hot water, chemicals, and equipment to bring your vehicle to showroom condition.',
-      features: [
-        'Hot and cold water supply',
-        'Pressure washer access',
-        'Detail supplies and chemicals',
-        'Foam cannon and wash equipment',
-        'Drying area and microfiber supply'
-      ],
-      rate: '$30',
       rateUnit: '/ hour',
       rateSecondary: 'Book 1–8 hours · 1 bay available',
       rateNote: 'Hourly / Daily / Weekly'
@@ -57,16 +39,11 @@
       ],
       rate: '$35',
       rateUnit: '/ hour',
-      rateSecondary: 'Book 1–8 hours · 2 bays available',
+      rateSecondary: 'Book 1–8 hours · 4 bays available',
       rateNote: 'Hourly / Daily / Weekly',
       featured: true
     }
   ];
-
-  // Filter out Detail Bay while zoning for car-wash use is pending.
-  const bayTypes = HIDE_DETAIL_BAY
-    ? allBayTypes.filter((b) => b.id !== 'detail')
-    : allBayTypes;
 
   const membershipPerks = [
     'Access to the clubhouse',
@@ -80,13 +57,8 @@
 </script>
 
 <svelte:head>
-  {#if HIDE_DETAIL_BAY}
-    <SEO title="Pricing" description="Transparent bay rental and membership pricing for Wrench Club — Grand Rapids' members-only DIY auto shop. Hoist and flat bay rates." />
-    <meta name="description" content="Transparent bay and membership pricing at Wrench Club — Grand Rapids, MI. Flat and hoist bays available by the hour, day, or month." />
-  {:else}
-    <SEO title="Pricing" description="Transparent bay rental and membership pricing for Wrench Club — Grand Rapids' members-only DIY auto shop. Hoist, flat, and detail bay rates." />
-    <meta name="description" content="Transparent bay and membership pricing at Wrench Club — Grand Rapids, MI. Flat bays, hoist bays, and detail bays available by the hour, day, or month." />
-  {/if}
+  <SEO title="Pricing" description="Transparent bay rental and membership pricing for Wrench Club — Grand Rapids' members-only DIY auto shop. Hoist and flat bay rates." />
+  <meta name="description" content="Transparent bay and membership pricing at Wrench Club — Grand Rapids, MI. Flat and hoist bays available by the hour, day, or month." />
 </svelte:head>
 
 <!-- Page Header -->

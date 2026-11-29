@@ -12,6 +12,7 @@
       upcoming: MemberBooking[];
       pastHoursUsed: number;
       membershipStatus: 'active' | 'inactive';
+      membershipNotice: 'linked' | 'conflict' | 'verify' | null;
       square: { appId: string; locationId: string; environment: 'sandbox' | 'production' };
     };
   }
@@ -130,6 +131,36 @@
     {/if}
   </div>
 
+  <!-- In-person membership linking (see $lib/server/membership-link.ts) -->
+  {#if data.membershipNotice === 'linked'}
+    <div class="notice notice-ok" role="status">
+      <CheckCircle2 size={18} style="flex-shrink: 0; margin-top: 1px;" />
+      <div>
+        <p class="notice-title">Your membership is connected</p>
+        <p class="notice-body">We found the membership you bought at the shop and linked it to this login. You're all set to book bays.</p>
+      </div>
+    </div>
+  {:else if data.membershipNotice === 'conflict'}
+    <div class="notice notice-warn" role="alert">
+      <Lock size={18} style="flex-shrink: 0; margin-top: 1px;" />
+      <div>
+        <p class="notice-title">We need to connect your membership by hand</p>
+        <p class="notice-body">
+          There's a membership on file for your email, but it's already attached to another login.
+          Email <a href="mailto:info@thewrench.club">info@thewrench.club</a> or ask at the front desk and we'll sort it out.
+        </p>
+      </div>
+    </div>
+  {:else if data.membershipNotice === 'verify'}
+    <div class="notice notice-info">
+      <CreditCard size={18} style="flex-shrink: 0; margin-top: 1px;" />
+      <div>
+        <p class="notice-title">Bought your membership at the shop?</p>
+        <p class="notice-body">Verify your email using the link we sent you, and we'll connect it to this login automatically.</p>
+      </div>
+    </div>
+  {/if}
+
   <!-- Membership required redirect notice -->
   {#if membershipRequired && data.membershipStatus === 'inactive'}
     <div class="notice notice-warn">
@@ -153,7 +184,7 @@
               <p class="member-card-sub">Get full access to bay reservations, tools, hoists, and the Wrench Club community.</p>
             </div>
             <div class="member-price">
-              <span class="price-amount">$10</span>
+              <span class="price-amount">$9.95</span>
               <span class="price-period">/mo</span>
             </div>
           </div>
@@ -161,7 +192,7 @@
           <ul class="member-perks">
             <li><CheckCircle2 size={15} /> Unlimited bay reservations</li>
             <li><CheckCircle2 size={15} /> Access to all tools &amp; equipment</li>
-            <li><CheckCircle2 size={15} /> 2 hoists, 3 flat bays, 1 detail bay</li>
+            <li><CheckCircle2 size={15} /> 4 hoist bays and a flat bay</li>
             <li><CheckCircle2 size={15} /> Cancel anytime</li>
           </ul>
 
@@ -171,7 +202,7 @@
             </div>
           {:else if !showPayForm}
             <button class="btn btn-primary" onclick={openPayForm}>
-              <CreditCard size={16} /> Buy Membership — $10/mo
+              <CreditCard size={16} /> Buy Membership — $9.95/mo
             </button>
           {:else}
             {#if payError}
@@ -183,7 +214,7 @@
 
             <div class="pay-box">
               <div class="pay-header-row">
-                <span class="pay-label">Monthly Membership · $10/mo</span>
+                <span class="pay-label">Monthly Membership · $9.95/mo</span>
                 <span class="pay-secure"><Lock size={11} /> Secured by Square</span>
               </div>
               <div class="card-field-wrap">
@@ -199,7 +230,7 @@
                 {#if submitting}
                   <Loader2 size={16} class="spin" /> Processing…
                 {:else}
-                  <CreditCard size={16} /> Confirm $10/mo Membership
+                  <CreditCard size={16} /> Confirm $9.95/mo Membership
                 {/if}
               </button>
               <button class="btn-cancel" onclick={() => { showPayForm = false; if (cardInstance) try { cardInstance.destroy(); } catch {} cardInstance = null; sdkReady = false; }}>
@@ -323,6 +354,9 @@
     color: var(--accent);
   }
   .notice-warn { background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+  .notice-ok { background: rgba(34, 197, 94, 0.08); border-color: rgba(34, 197, 94, 0.3); color: var(--success); }
+  .notice-info { background: var(--accent-muted); border-color: var(--accent-border); color: var(--accent-text); }
+  .notice-body a { color: var(--accent-text); }
   .notice-title { font-weight: 600; font-size: 0.9375rem; color: var(--text-primary); margin: 0 0 0.25rem; }
   .notice-body { font-size: 0.875rem; color: var(--text-secondary); line-height: 1.6; margin: 0; }
 
