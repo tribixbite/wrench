@@ -6,10 +6,15 @@ import { users } from '$lib/server/schema';
 import { eq } from 'drizzle-orm';
 import { Argon2id } from 'oslo/password';
 import { canSignIn, ALLOWLIST_DENY_MSG } from '$lib/server/auth-allowlist';
+import { getSignupGate } from '$lib/server/signup-gate';
 
 export const load: PageServerLoad = async ({ locals }) => {
   // Redirect already-logged-in users
   if (locals.user) throw redirect(302, '/app/dashboard');
+  // Show the "Create an account" button only while the admin switch
+  // (Club Management) has sign-ups open.
+  const gate = await getSignupGate().catch(() => null);
+  return { signupsOpen: gate?.open ?? false };
 };
 
 export const actions: Actions = {

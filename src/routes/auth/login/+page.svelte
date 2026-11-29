@@ -4,10 +4,11 @@
   import { page } from '$app/stores';
 
   interface Props {
+    data: { signupsOpen: boolean };
     form: { error?: string } | null;
   }
 
-  const { form }: Props = $props();
+  const { data, form }: Props = $props();
 
   let showPassword = $state(false);
   let loading = $state(false);
@@ -105,7 +106,18 @@
     </form>
 
     <div class="auth-footer">
-      <p>Not a member yet? <a href="/" class="auth-link">Join the waitlist</a></p>
+      {#if data.signupsOpen}
+        <p class="signup-lead">Not a member yet?</p>
+        <a href="/auth/register" class="btn btn-outline w-full" data-umami-event="login-signup-click">
+          Create an account
+        </a>
+      {:else}
+        <p>Not a member yet? <a href="/" class="auth-link">Join the waitlist</a></p>
+        <p class="shop-member">
+          Bought a membership at the shop?
+          <a href="/auth/register" class="auth-link">Create your account</a> with the same email.
+        </p>
+      {/if}
     </div>
   </div>
 </div>
@@ -241,6 +253,15 @@
   .auth-footer p {
     font-size: 0.9rem;
     color: var(--text-muted);
+  }
+
+  .signup-lead {
+    margin: 0 0 0.625rem;
+  }
+
+  .auth-footer .shop-member {
+    margin-top: 0.5rem;
+    font-size: 0.8125rem;
   }
 
   .auth-link {
