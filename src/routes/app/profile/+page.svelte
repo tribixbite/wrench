@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { User, Mail, Shield, Sun, Moon, Monitor, Car, Trash2, Plus, Pencil, X, Eye, EyeOff } from 'lucide-svelte';
+  import { User, Mail, Shield, Sun, Moon, Monitor, Car, Trash2, Plus, Pencil, X, Eye, EyeOff, CreditCard } from 'lucide-svelte';
   import BackLink from '$lib/components/app/BackLink.svelte';
   import { onMount } from 'svelte';
   import { enhance } from '$app/forms';
@@ -10,9 +10,26 @@
 
   interface VehicleRow { id: string; year: string; make: string; model: string; }
 
+  interface MembershipRow {
+    id: string;
+    status: 'ACTIVE' | 'PAUSED';
+    planName: string;
+    cadence: string | null;
+    startDate: string | null;
+    paidThrough: string | null;
+    endsOn: string | null;
+    cancelActionId: string | null;
+  }
+
   interface Props {
-    data: { user: App.Locals['user']; vehicles: VehicleRow[] };
+    data: {
+      user: App.Locals['user'];
+      vehicles: VehicleRow[];
+      memberships: MembershipRow[];
+      membershipError: boolean;
+    };
     form: {
+      membershipError?: string; membershipCancelled?: boolean; membershipResumed?: boolean; endsOn?: string | null;
       error?: string; success?: boolean;
       nameError?: string; nameSuccess?: boolean;
       emailError?: string; emailSuccess?: boolean;
@@ -43,6 +60,32 @@
     themeMode = mode;
     setThemeMode(mode);
   }
+
+  // ── Membership (self-service cancel) ──
+  let confirmCancelId = $state<string | null>(null);
+  let membershipBusy = $state(false);
+
+  /** "2026-12-29" → "Dec 29, 2026" (parsed as a calendar date, no timezone shift). */
+  function fmtDate(iso: string | null): string {
+    if (!iso) return '—';
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function cadenceLabel(c: string | null): string {
+    if (c === 'ANNUAL') return 'Yearly';
+    if (c === 'MONTHLY') return 'Monthly';
+    return c ? c.charAt(0) + c.slice(1).toLowerCase() : '';
+  }
+
+  const membershipEnhance = () => {
+    membershipBusy = true;
+    return async ({ update }: { update: () => Promise<void> }) => {
+      await update();
+      membershipBusy = false;
+      confirmCancelId = null;
+    };
+  };
 </script>
 
 <svelte:head>
@@ -153,6 +196,86 @@
       </div>
 
     </div>
+  </div>
+
+  <!-- Membership -->
+  <div class="settings-card card">
+    <h2 class="settings-title">Membership</h2>
+    <p class="settings-sub">Billing is handled securely by Square.</p>
+
+    {#if form?.membershipError}
+      <div class="form-error" role="alert">{form.membershipError}</div>
+    {/if}
+    {#if form?.membershipCancelled}
+      <p class="field-success member-msg" role="status">
+        Your membership is cancelled. You won't be charged again{form.endsOn ? `, and you keep access through ${fmtDate(form.endsOn)}` : ''}.
+      </p>
+    {/if}
+    {#if form?.membershipResumed}
+      <p class="field-success member-msg" role="status">You're all set — your membership will keep renewing.</p>
+    {/if}
+
+    {#if data.membershipError}
+      <p class="member-note">We couldn't load your membership right now. Please refresh, or email <a href="mailto:{supportEmail}" class="member-link">{supportEmail}</a>.</p>
+    {:else if data.memberships.length === 0}
+      <p class="member-note">You don't have an active membership. <a href="/app/dashboard" class="member-link">Activate one from your dashboard</a>.</p>
+    {:else}
+      {#each data.memberships as m (m.id)}
+        <div class="member-row">
+          <div class="member-head">
+            <CreditCard size={16} style="color: var(--accent); flex-shrink: 0;" />
+            <span class="member-name">{m.planName}{m.cadence ? ` · ${cadenceLabel(m.cadence)}` : ''}</span>
+            {#if m.endsOn}
+              <span class="member-badge ending">Ending</span>
+            {:else if m.status === 'PAUSED'}
+              <span class="member-badge paused">Paused</span>
+            {:else}
+              <span class="member-badge active">Active</span>
+            {/if}
+          </div>
+
+          <dl class="member-facts">
+            {#if m.startDate}<div><dt>Member since</dt><dd>{fmtDate(m.startDate)}</dd></div>{/if}
+            {#if m.endsOn}
+              <div><dt>Access until</dt><dd>{fmtDate(m.endsOn)}</dd></div>
+            {:else if m.paidThrough}
+              <div><dt>Next billing</dt><dd>{fmtDate(m.paidThrough)}</dd></div>
+            {/if}
+          </dl>
+
+          {#if m.endsOn}
+            <p class="member-note">Cancelled — you won't be charged again. Changed your mind?</p>
+            {#if m.cancelActionId}
+              <form method="POST" action="?/undoCancelMembership" use:enhance={membershipEnhance}>
+                <input type="hidden" name="subscriptionId" value={m.id} />
+                <button type="submit" class="btn btn-outline btn-sm" disabled={membershipBusy}>
+                  {membershipBusy ? 'Updating…' : 'Keep my membership'}
+                </button>
+              </form>
+            {/if}
+          {:else if confirmCancelId === m.id}
+            <div class="cancel-confirm" role="alertdialog" aria-labelledby="cancel-q-{m.id}">
+              <p id="cancel-q-{m.id}" class="cancel-q">Cancel your membership?</p>
+              <p class="member-note">
+                You won't be charged again{m.paidThrough ? ` and you keep full access through ${fmtDate(m.paidThrough)}` : ''}.
+                There's no refund for the current period. Upcoming bay reservations aren't cancelled automatically.
+              </p>
+              <form method="POST" action="?/cancelMembership" use:enhance={membershipEnhance} class="cancel-actions">
+                <input type="hidden" name="subscriptionId" value={m.id} />
+                <button type="submit" class="btn btn-sm btn-danger" disabled={membershipBusy}>
+                  {membershipBusy ? 'Cancelling…' : 'Yes, cancel membership'}
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick={() => (confirmCancelId = null)} disabled={membershipBusy}>
+                  Keep membership
+                </button>
+              </form>
+            </div>
+          {:else}
+            <button type="button" class="cancel-link" onclick={() => (confirmCancelId = m.id)}>Cancel membership</button>
+          {/if}
+        </div>
+      {/each}
+    {/if}
   </div>
 
   <!-- My Vehicles -->
@@ -602,4 +725,56 @@
   }
 
   .input-sm { font-size: 0.875rem; padding: 0.375rem 0.625rem; }
+
+  /* ---- Membership ---- */
+  .member-row {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .member-row + .member-row { margin-top: 0.75rem; }
+
+  .member-head { display: flex; align-items: center; gap: 0.625rem; flex-wrap: wrap; }
+  .member-name { flex: 1; min-width: 0; font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); }
+
+  .member-badge {
+    font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 0.15rem 0.55rem; border-radius: 999px; border: 1px solid transparent;
+  }
+  .member-badge.active { color: #16a34a; background: rgba(34, 197, 94, 0.12); border-color: rgba(34, 197, 94, 0.3); }
+  .member-badge.paused { color: var(--text-muted); background: var(--bg-card); border-color: var(--border); }
+  .member-badge.ending { color: #d97706; background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.3); }
+
+  .member-facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: 0; }
+  .member-facts dt { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+  .member-facts dd { margin: 0.125rem 0 0; font-size: 0.9375rem; font-weight: 500; color: var(--text-primary); }
+
+  .member-note { font-size: 0.8125rem; color: var(--text-secondary); margin: 0; line-height: 1.5; }
+  .member-link { color: var(--accent-text, var(--accent)); text-decoration: none; font-weight: 500; }
+  .member-link:hover { text-decoration: underline; }
+  .member-msg { margin-bottom: 0.75rem; }
+
+  .cancel-link {
+    align-self: flex-start;
+    background: none; border: none; padding: 0;
+    font-size: 0.8125rem; color: var(--text-muted);
+    text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+  }
+  .cancel-link:hover { color: #ef4444; }
+
+  .cancel-confirm {
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
+    display: flex; flex-direction: column; gap: 0.5rem;
+  }
+  .cancel-q { font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin: 0; }
+  .cancel-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem; }
+
+  .btn-danger { background: #dc2626; color: #fff; border: 1px solid #dc2626; }
+  .btn-danger:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
+  .btn-danger:disabled { opacity: 0.6; cursor: default; }
 </style>

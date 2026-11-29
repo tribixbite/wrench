@@ -9,16 +9,77 @@ import { Argon2id } from 'oslo/password';
 import { sendEmailVerification } from '$lib/server/email';
 import { env as privateEnv } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
+import { resolveMembership } from '$lib/server/membership-link';
+import {
+  listMemberSubscriptions,
+  cancelMemberSubscription,
+  undoCancelMemberSubscription,
+  SubscriptionAccessError,
+  type MemberSubscription
+} from '$lib/server/member-subscriptions';
+
+/** The member's Square customer ID, using the same linking rules as the dashboard. */
+async function memberCustomerId(user: NonNullable<App.Locals['user']>): Promise<string | null> {
+  const m = await resolveMembership(user);
+  return m.squareCustomerId ?? null;
+}
 
 export const load: PageServerLoad = async ({ locals }) => {
   const user = locals.user;
   const userVehicles = user
     ? await db.select().from(vehicles).where(eq(vehicles.userId, user.id))
     : [];
-  return { user, vehicles: userVehicles };
+
+  // Membership subscriptions for the self-service cancel section.
+  let memberships: MemberSubscription[] = [];
+  let membershipError = false;
+  if (user) {
+    try {
+      const customerId = await memberCustomerId(user);
+      if (customerId) memberships = await listMemberSubscriptions(customerId);
+    } catch (err) {
+      console.error('[profile] membership lookup failed:', err instanceof Error ? err.message : err);
+      membershipError = true;
+    }
+  }
+  return { user, vehicles: userVehicles, memberships, membershipError };
 };
 
 export const actions: Actions = {
+  cancelMembership: async ({ request, locals }) => {
+    if (!locals.user) return fail(401, { membershipError: 'Not authenticated' });
+    const subscriptionId = (await request.formData()).get('subscriptionId')?.toString() ?? '';
+    if (!subscriptionId) return fail(400, { membershipError: 'Missing membership.' });
+    try {
+      const customerId = await memberCustomerId(locals.user);
+      if (!customerId) return fail(404, { membershipError: 'No membership found on this account.' });
+      const endsOn = await cancelMemberSubscription(customerId, subscriptionId);
+      console.log(`[profile] membership cancel scheduled user=${locals.user.id} sub=${subscriptionId} endsOn=${endsOn}`);
+      return { membershipCancelled: true, endsOn };
+    } catch (err) {
+      console.error('[profile] membership cancel failed:', err instanceof Error ? err.message : err);
+      const msg = err instanceof SubscriptionAccessError ? err.message : `Couldn't cancel right now. Please try again or email ${privateEnv.SUPPORT_EMAIL ?? publicEnv.PUBLIC_SUPPORT_EMAIL ?? 'info@thewrench.club'}.`;
+      return fail(400, { membershipError: msg });
+    }
+  },
+
+  undoCancelMembership: async ({ request, locals }) => {
+    if (!locals.user) return fail(401, { membershipError: 'Not authenticated' });
+    const subscriptionId = (await request.formData()).get('subscriptionId')?.toString() ?? '';
+    if (!subscriptionId) return fail(400, { membershipError: 'Missing membership.' });
+    try {
+      const customerId = await memberCustomerId(locals.user);
+      if (!customerId) return fail(404, { membershipError: 'No membership found on this account.' });
+      await undoCancelMemberSubscription(customerId, subscriptionId);
+      console.log(`[profile] membership cancel undone user=${locals.user.id} sub=${subscriptionId}`);
+      return { membershipResumed: true };
+    } catch (err) {
+      console.error('[profile] membership undo-cancel failed:', err instanceof Error ? err.message : err);
+      const msg = err instanceof SubscriptionAccessError ? err.message : "Couldn't update your membership right now. Please try again.";
+      return fail(400, { membershipError: msg });
+    }
+  },
+
   addVehicle: async ({ request, locals }) => {
     if (!locals.user) return fail(401, { error: 'Not authenticated' });
     const data = await request.formData();
