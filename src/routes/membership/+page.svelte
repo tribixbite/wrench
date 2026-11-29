@@ -1,5 +1,9 @@
 <script lang="ts">
+  import { page } from '$app/stores';
   import { Monitor, Wrench, Tag, Calendar, Car, Users, ArrowRight, CheckCircle2 } from 'lucide-svelte';
+
+  // Membership price from Square (root layout data), e.g. "$9.95"
+  const price = $derived($page.data.membershipPrice ?? '$9.95');
   import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
 
@@ -52,7 +56,7 @@
     <h1 class="page-title font-display">Everything You Need, and More.</h1>
     <p class="page-sub">
       Your Wrench Club membership isn't just a bay rental. It's access to a professional facility,
-      a community of enthusiasts, and every tool you'd ever need — just $9.95/month.
+      a community of enthusiasts, and every tool you'd ever need — just {price}/month.
     </p>
     <a href="#waitlist" class="btn btn-primary btn-lg" style="margin-top: 0.5rem;">
       Join the Waitlist <ArrowRight size={18} />

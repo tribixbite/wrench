@@ -5,7 +5,9 @@
  *   1. Validate inputs
  *   2. Create Square customer
  *   3. Save card on file (from Web Payments SDK nonce)
- *   4. Create $9.95/month Square subscription (charges immediately)
+ *   4. Create the Square subscription (charges immediately) on the plan in
+ *      SQUARE_MEMBERSHIP_PLAN_VARIATION_ID — price comes from Square
+ *      (see membership-plan.ts)
  *   5. Create local DB user
  *   6. Issue Lucia session cookie
  *   7. Send email verification link
@@ -26,6 +28,7 @@ import { square, LOCATION_ID } from '$lib/server/square';
 import { env } from '$env/dynamic/private';
 import { isAdminEmail, ALLOWLIST_DENY_MSG } from '$lib/server/auth-allowlist';
 import { canRegister } from '$lib/server/signup-gate';
+import { getMembershipPlan, subscriptionPhases, type MembershipPlan } from '$lib/server/membership-plan';
 import { sendEmailVerification, sendRegistrationWelcome } from '$lib/server/email';
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
@@ -60,10 +63,19 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
   const testSecret = env.TEST_SECRET;
   const isTestBypass = dev && !!testSecret && testSecret.length >= 16 && request.headers.get('x-test-key') === testSecret;
 
-  const planVariationId = env.SQUARE_MEMBERSHIP_PLAN_VARIATION_ID;
-  if (!planVariationId && !isTestBypass) {
-    console.error('[register] SQUARE_MEMBERSHIP_PLAN_VARIATION_ID not set');
-    return json({ error: 'Membership enrollment is temporarily unavailable. Contact info@thewrench.club.' }, { status: 503 });
+  // Read the plan up front so a misconfigured plan fails before any Square
+  // customer or card is created.
+  let plan: MembershipPlan | null = null;
+  if (!isTestBypass) {
+    try {
+      plan = await getMembershipPlan();
+    } catch (e) {
+      console.error('[register] membership plan lookup failed:', e instanceof Error ? e.message : e);
+    }
+    if (!plan) {
+      console.error('[register] no usable membership plan (check SQUARE_MEMBERSHIP_PLAN_VARIATION_ID)');
+      return json({ error: 'Membership enrollment is temporarily unavailable. Contact info@thewrench.club.' }, { status: 503 });
+    }
   }
 
   // Silent duplicate handling — send "you already have an account" email and
@@ -113,12 +125,14 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
       return json({ error: 'Could not save your card. Please check the details and try again.' }, { status: 400 });
     }
 
-    // Step 3: Subscription (STATIC pricing plan — no phases override needed)
+    // Step 3: Subscription (item-priced plans get an order template first)
     try {
+      const phases = await subscriptionPhases(plan!, squareCustomerId!);
       const { subscription } = await square.subscriptions.create({
         idempotencyKey: nanoid(),
         locationId: LOCATION_ID,
-        planVariationId: planVariationId!,
+        planVariationId: plan!.planVariationId,
+        phases,
         customerId: squareCustomerId,
         cardId,
         source: { name: 'Wrench Club Website' }

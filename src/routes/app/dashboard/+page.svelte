@@ -19,6 +19,9 @@
 
   const { data }: Props = $props();
 
+  // Membership price from Square (root layout data), e.g. "$9.95"
+  const price = $derived($page.data.membershipPrice ?? '$9.95');
+
   // Show membership required notice if redirected from reservations
   const membershipRequired = $derived($page.url.searchParams.get('membership') === 'required');
 
@@ -184,7 +187,7 @@
               <p class="member-card-sub">Get full access to bay reservations, tools, hoists, and the Wrench Club community.</p>
             </div>
             <div class="member-price">
-              <span class="price-amount">$9.95</span>
+              <span class="price-amount">{price}</span>
               <span class="price-period">/mo</span>
             </div>
           </div>
@@ -202,7 +205,7 @@
             </div>
           {:else if !showPayForm}
             <button class="btn btn-primary" onclick={openPayForm}>
-              <CreditCard size={16} /> Buy Membership — $9.95/mo
+              <CreditCard size={16} /> Buy Membership — {price}/mo
             </button>
           {:else}
             {#if payError}
@@ -214,7 +217,7 @@
 
             <div class="pay-box">
               <div class="pay-header-row">
-                <span class="pay-label">Monthly Membership · $9.95/mo</span>
+                <span class="pay-label">Monthly Membership · {price}/mo</span>
                 <span class="pay-secure"><Lock size={11} /> Secured by Square</span>
               </div>
               <div class="card-field-wrap">
@@ -230,7 +233,7 @@
                 {#if submitting}
                   <Loader2 size={16} class="spin" /> Processing…
                 {:else}
-                  <CreditCard size={16} /> Confirm $9.95/mo Membership
+                  <CreditCard size={16} /> Confirm {price}/mo Membership
                 {/if}
               </button>
               <button class="btn-cancel" onclick={() => { showPayForm = false; if (cardInstance) try { cardInstance.destroy(); } catch {} cardInstance = null; sdkReady = false; }}>

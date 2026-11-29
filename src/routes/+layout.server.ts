@@ -1,6 +1,8 @@
 import type { LayoutServerLoad } from './$types';
 import { env } from '$env/dynamic/private';
+import { building } from '$app/environment';
 import { cartCount } from '$lib/server/merch';
+import { membershipPriceLabel, formatPrice, FALLBACK_PRICE_CENTS } from '$lib/server/membership-plan';
 
 /**
  * Layout-wide server data:
@@ -14,6 +16,10 @@ import { cartCount } from '$lib/server/merch';
  */
 export const load: LayoutServerLoad = async ({ locals, cookies }) => {
   const sha = env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7) ?? '';
+  // Membership price ("$9.95") from the Square plan/item, cached 10 min, with a
+  // fallback — so pages never show a price that differs from the charge.
+  // Skipped while prerendering at build time (no Square call during builds).
+  const membershipPrice = building ? formatPrice(FALLBACK_PRICE_CENTS) : await membershipPriceLabel();
   // Merch cart item count for the header icon (cookie only — no Square call).
-  return { user: locals.user, buildId: sha, cartCount: cartCount(cookies) };
+  return { user: locals.user, buildId: sha, cartCount: cartCount(cookies), membershipPrice };
 };

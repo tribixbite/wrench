@@ -4,14 +4,16 @@
  * Purchases a membership for an already-registered user:
  *   1. Validate session and squareCustomerId
  *   2. Save card on file (from Web Payments SDK nonce)
- *   3. Create $9.95/month Square subscription
+ *   3. Create the Square subscription on the plan in
+ *      SQUARE_MEMBERSHIP_PLAN_VARIATION_ID (price comes from Square — see
+ *      membership-plan.ts; "varies by item price" plans get an order template)
  *
  * On card/subscription failure, any created card is disabled before returning.
  */
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { square, LOCATION_ID } from '$lib/server/square';
-import { env } from '$env/dynamic/private';
+import { getMembershipPlan, subscriptionPhases, type MembershipPlan } from '$lib/server/membership-plan';
 import { nanoid } from 'nanoid';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -32,9 +34,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return json({ error: 'Card information is required.' }, { status: 400 });
   }
 
-  const planVariationId = env.SQUARE_MEMBERSHIP_PLAN_VARIATION_ID;
-  if (!planVariationId) {
-    console.error('[subscribe] SQUARE_MEMBERSHIP_PLAN_VARIATION_ID not set');
+  // Read the plan before touching the card, so a misconfigured plan never
+  // leaves a saved card behind.
+  let plan: MembershipPlan | null;
+  try {
+    plan = await getMembershipPlan();
+  } catch (e) {
+    console.error('[subscribe] membership plan lookup failed:', e instanceof Error ? e.message : e);
+    plan = null;
+  }
+  if (!plan) {
+    console.error('[subscribe] no usable membership plan (check SQUARE_MEMBERSHIP_PLAN_VARIATION_ID)');
     return json({ error: 'Membership enrollment is temporarily unavailable. Contact info@thewrench.club.' }, { status: 503 });
   }
 
@@ -77,12 +87,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return json({ error: 'Could not save your card. Please check the details and try again.' }, { status: 400 });
   }
 
-  // Step 2: Create subscription
+  // Step 2: Create subscription (order template first for item-priced plans)
   try {
+    const phases = await subscriptionPhases(plan, squareCustomerId);
     const { subscription } = await square.subscriptions.create({
       idempotencyKey: nanoid(),
       locationId: LOCATION_ID,
-      planVariationId,
+      planVariationId: plan.planVariationId,
+      phases,
       customerId: squareCustomerId,
       cardId,
       source: { name: 'Wrench Club Website' }

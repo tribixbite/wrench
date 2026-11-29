@@ -1,5 +1,9 @@
 <script lang="ts">
+  import { page } from '$app/stores';
   import SEO from '$lib/components/layout/SEO.svelte';
+
+  // Membership price from Square (root layout data), e.g. "$9.95"
+  const price = $derived($page.data.membershipPrice ?? '$9.95');
 </script>
 
 <SEO
@@ -77,7 +81,7 @@
         <h3>Billing</h3>
         <p>
           Membership is billed monthly at the rate displayed during signup
-          (currently <strong>$9.95/month</strong>). Your membership auto-renews
+          (currently <strong>{price}/month</strong>). Your membership auto-renews
           on the same date each month and your card on file is charged
           automatically. All billing is processed by Square.
         </p>
