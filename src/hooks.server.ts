@@ -143,18 +143,25 @@ export const handle: Handle = async ({ event, resolve }) => {
   // Square CDN domains are required by the Web Payments SDK (script load + card iframe).
   // Note: the Swagger UI at /api/docs loads from unpkg.com and will break under this CSP.
   // That endpoint is dev-only; self-host swagger-ui-dist to fix it if needed.
+  // The card form is an iframe served from *.squarecdn.com that talks to
+  // pci-connect (card tokenising) and Sentry (Square's own telemetry). If any
+  // of these are blocked the form shows "Web Payments SDK was unable to be
+  // initialized in time". 3D Secure card checks frame Cardinal Commerce.
+  // Ref: https://developer.squareup.com/docs/web-payments/content-security-policy
   const squareCdn = 'https://web.squarecdn.com https://sandbox.web.squarecdn.com';
-  const squareFrame = 'https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com';
+  const squarePci = 'https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com';
+  const squareFonts = 'https://*.squarecdn.com https://d1g145x70srn7h.cloudfront.net';
+  const threeDs = 'https://*.cardinalcommerce.com';
   response.headers.set(
     'Content-Security-Policy',
     [
       "default-src 'self'",
       `script-src 'self' 'unsafe-inline' ${squareCdn}`,
-      "style-src 'self' 'unsafe-inline'",
+      `style-src 'self' 'unsafe-inline' ${squareCdn}`,
       "img-src 'self' data: blob: https:",
-      "font-src 'self'",
-      "connect-src 'self'",
-      `frame-src ${squareFrame}`,
+      `font-src 'self' ${squareFonts}`,
+      `connect-src 'self' ${squarePci} ${squareCdn} https://o160250.ingest.sentry.io`,
+      `frame-src ${squareCdn} ${squarePci} ${threeDs}`,
       "object-src 'none'",
       "base-uri 'self'",
       // Merch "Buy for pickup" posts to /store?/buy, which 303-redirects to a
