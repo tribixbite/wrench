@@ -3,6 +3,7 @@ import { json, error } from '@sveltejs/kit';
 import { square, LOCATION_ID, BAYS, BAY_VARIATIONS, BAY_HOURLY_RATE, BAY_TYPE_LABEL, getMembershipStatus } from '$lib/server/square';
 import { nanoid } from 'nanoid';
 import { BookingCreateBody } from '$lib/schemas/api';
+import { getBayAvailability, isBayBookable, pausedMessage } from '$lib/server/bay-availability';
 
 /**
  * POST /api/bookings/create — book a bay AND charge for it atomically.
@@ -48,6 +49,13 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const bay = BAYS.find(b => b.id === bayNumber && b.type === bayType);
   if (!bay) throw error(400, `${BAY_TYPE_LABEL[bayType] ?? 'Bay'} ${bayNumber} doesn't exist — pick from the list`);
+
+  // Club Management switches — checked before any order or charge is made.
+  const bayState = await getBayAvailability();
+  if (!bayState.bookingOpen) throw error(403, pausedMessage(bayState));
+  if (!isBayBookable(bayState, bay.id)) {
+    throw error(409, `${bay.label} is out of service right now. Please pick another bay.`);
+  }
 
   const serviceVariationId = BAY_VARIATIONS[bayType][hours];
   if (!serviceVariationId) throw error(400, `Can't book ${hours}h on a ${BAY_TYPE_LABEL[bayType]} — pick 1-8 hours`);

@@ -2,6 +2,7 @@ import type { RequestHandler } from './$types';
 import { json, error } from '@sveltejs/kit';
 import { square, LOCATION_ID, BAYS, BAY_VARIATIONS } from '$lib/server/square';
 import { AvailabilityPostBody } from '$lib/schemas/api';
+import { getBayAvailability, isBayBookable, pausedMessage } from '$lib/server/bay-availability';
 
 /**
  * POST /api/bookings/availability
@@ -28,12 +29,22 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const serviceVariationId = BAY_VARIATIONS[bayType][hours];
   if (!serviceVariationId) throw error(400, `No variation configured for ${bayType} ${hours}h`);
 
+  // Club Management switches: booking paused, or bays out of rotation.
+  const bayState = await getBayAvailability();
+  if (!bayState.bookingOpen) throw error(403, pausedMessage(bayState));
+
   // Filter team members to bays of the chosen type (or a single specified bay)
-  const candidates = bayNumber
+  const matching = bayNumber
     ? BAYS.filter(b => b.id === bayNumber && b.type === bayType)
     : BAYS.filter(b => b.type === bayType);
 
-  if (!candidates.length) throw error(400, 'No bays match that selection');
+  if (!matching.length) throw error(400, 'No bays match that selection');
+
+  const candidates = matching.filter(b => isBayBookable(bayState, b.id));
+  if (!candidates.length) {
+    // Out of service — nothing bookable, but not an error worth a red banner.
+    return json({ slots: [] });
+  }
 
   const teamMemberIds = candidates.map(b => b.teamMemberId);
 

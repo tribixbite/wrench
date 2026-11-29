@@ -7,11 +7,14 @@
   import { track } from '$lib/analytics';
 
   type BayType = 'flat' | 'hoist';
-  type BayInfo = { id: number; type: BayType; label: string };
+  type BayInfo = { id: number; type: BayType; label: string; outOfService?: boolean };
 
   interface Props {
     data: {
       bays: BayInfo[];
+      /** Club Management: all bay booking paused (message shown instead of the form). */
+      bookingPaused: boolean;
+      pausedMessage: string | null;
       hourlyRate: Record<BayType, number>;
       typeLabel: Record<BayType, string>;
       square: { appId: string; locationId: string; environment: 'sandbox' | 'production' };
@@ -92,10 +95,23 @@
   // Bays narrowed to the selected type
   let baysOfType = $derived(data.bays.filter(b => b.type === selectedBayType));
 
+  /** Does this bay type have at least one bay in rotation? */
+  function typeAvailable(t: BayType): boolean {
+    return data.bays.some(b => b.type === t && !b.outOfService);
+  }
+
+  // If every bay of the selected type is out of service, switch to a type that has one.
+  $effect(() => {
+    if (!typeAvailable(selectedBayType)) {
+      const other = BAY_TYPES.find(t => typeAvailable(t));
+      if (other) selectedBayType = other;
+    }
+  });
+
   // Reset specific-bay selection when type changes if it no longer fits
   $effect(() => {
     const _t = selectedBayType;
-    if (selectedBay !== null && !baysOfType.some(b => b.id === selectedBay)) {
+    if (selectedBay !== null && !baysOfType.some(b => b.id === selectedBay && !b.outOfService)) {
       selectedBay = null;
     }
   });
@@ -109,6 +125,7 @@
     const _hrs = selectedHours;
     const _bay = selectedBay;
     const _date = selectedDate;
+    if (data.bookingPaused) return; // booking form isn't shown while paused
     void fetchSlots(_type, _hrs, _bay, _date);
   });
 
@@ -401,7 +418,13 @@
   <section class="booking-section card">
     <h2 class="section-label" style="margin-bottom: 1.5rem;">Book a Bay</h2>
 
-    {#if bookingState === 'success'}
+    {#if data.bookingPaused}
+      <div class="paused-state" role="status">
+        <CalendarDays size={40} style="color: var(--text-muted); margin-bottom: 0.75rem;" />
+        <h3 class="result-title">Booking is paused</h3>
+        <p class="result-sub">{data.pausedMessage}</p>
+      </div>
+    {:else if bookingState === 'success'}
       <div class="result-state">
         <CheckCircle2 size={48} style="color: #22c55e; margin-bottom: 1rem;" />
         <h3 class="result-title">Bay reserved!</h3>
@@ -431,10 +454,11 @@
             <button
               class="type-btn"
               class:selected={selectedBayType === t}
+              disabled={!typeAvailable(t)}
               onclick={() => { selectedBayType = t; selectedSlot = null; }}
             >
               <span class="type-name">{bayTypeLabel(t)}</span>
-              <span class="type-rate">${data.hourlyRate[t]}/hr</span>
+              <span class="type-rate">{typeAvailable(t) ? `$${data.hourlyRate[t]}/hr` : 'Out of service'}</span>
             </button>
           {/each}
         </div>
@@ -451,9 +475,12 @@
           </button>
           {#each baysOfType as bay}
             <button class="bay-btn" class:selected={selectedBay === bay.id}
+              disabled={bay.outOfService}
+              title={bay.outOfService ? 'Out of service' : undefined}
               onclick={() => { selectedBay = bay.id; selectedSlot = null; }}>
               <Car size={16} />
               <span>{bay.label}</span>
+              {#if bay.outOfService}<span class="oos">Out of service</span>{/if}
             </button>
           {/each}
         </div>
@@ -719,6 +746,11 @@
   }
   .bay-btn:hover { border-color: var(--accent); color: var(--text-primary); }
   .bay-btn.selected { background: var(--accent-muted); border-color: var(--accent); color: var(--text-primary); }
+  .bay-btn:disabled, .type-btn:disabled { opacity: 0.5; cursor: not-allowed; border-color: var(--border); }
+  .bay-btn:disabled:hover { color: inherit; }
+  .bay-btn:disabled span:not(.oos) { text-decoration: line-through; }
+  .oos { font-size: 0.6875rem; font-weight: 600; color: #d97706; margin-left: auto; }
+  .paused-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.5rem 1rem; }
 
   /* Hour grid */
   .hours-grid {

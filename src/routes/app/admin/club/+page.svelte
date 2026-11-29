@@ -1,10 +1,11 @@
 <script lang="ts">
   import SignupGateCard from '$lib/components/admin/SignupGateCard.svelte';
+  import BayAvailabilityCard from '$lib/components/admin/BayAvailabilityCard.svelte';
   import type { PageData } from './$types';
 
   interface Props {
     data: PageData;
-    form: { signupError?: string; signupSaved?: boolean } | null;
+    form: { signupError?: string; signupSaved?: boolean; bayError?: string; baySaved?: boolean } | null;
   }
   const { data, form }: Props = $props();
 </script>
@@ -24,6 +25,7 @@
   <!-- One card per setting; add future switches below. -->
   <div class="settings">
     <SignupGateCard gate={data.signupGate} error={form?.signupError} />
+    <BayAvailabilityCard bayState={data.bayAvailability} bays={data.bays} error={form?.bayError} />
   </div>
 </div>
 

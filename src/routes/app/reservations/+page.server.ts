@@ -23,8 +23,15 @@ export const load: PageServerLoad = async ({ locals }) => {
     ? (env.PROD_APP_ID ?? '')
     : (env.SANDBOX_APP_ID ?? '');
 
+  // Club Management switches (booking paused / bays out of service).
+  const { getBayAvailability, pausedMessage } = await import('$lib/server/bay-availability');
+  const bayState = await getBayAvailability();
+
   return {
-    bays: BAYS.map(b => ({ id: b.id, type: b.type, label: b.label })),
+    bays: BAYS.map(b => ({ id: b.id, type: b.type, label: b.label, outOfService: bayState.disabledBays.includes(b.id) })),
+    bookingPaused: !bayState.bookingOpen,
+    // Shown under a "Booking is paused" heading, so use the admin's note as-is.
+    pausedMessage: bayState.bookingOpen ? null : (bayState.note ?? pausedMessage(bayState)),
     hourlyRate: BAY_HOURLY_RATE,
     typeLabel: BAY_TYPE_LABEL,
     square: {
