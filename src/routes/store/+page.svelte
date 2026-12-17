@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ShoppingBag, ShoppingCart, Check, Gift, Shirt, ArrowRight, Wrench, MapPin } from 'lucide-svelte';
   import { merchEnhance } from '$lib/merch-enhance';
+  import MerchGallery from '$lib/components/store/MerchGallery.svelte';
   import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
   import { env } from '$env/dynamic/public';
@@ -165,13 +166,12 @@
         {#each data.merch as item}
           {@const buyable = item.variations.filter(v => v.priceCents > 0)}
           {@const available = buyable.filter(v => !v.soldOut)}
-          {@const img = item.imageUrl ?? fallbackImage(item.name)}
+          {@const fallback = fallbackImage(item.name)}
+          {@const photos = item.imageUrls?.length ? item.imageUrls : fallback ? [fallback] : []}
           {@const prices = buyable.map(v => v.priceCents)}
           <div class="item-card card merch-card">
-            {#if img}
-              <div class="merch-render">
-                <img src={img} alt={item.name} class="merch-img" loading="lazy" width="800" height="800" />
-              </div>
+            {#if photos.length}
+              <MerchGallery images={photos} alt={item.name} />
             {:else}
               <div class="item-icon"><Shirt size={22} /></div>
             {/if}
@@ -576,7 +576,6 @@
     color: var(--accent-text);
   }
 
-  .merch-card:hover .merch-img,
   .item-card.placeholder:hover .merch-img {
     transform: scale(1.03);
   }

@@ -17,6 +17,8 @@ export interface CatalogItem {
   name: string;
   description: string;
   imageUrl: string | undefined;
+  /** Every photo on the item in Square, in Square's order (first = imageUrl). */
+  imageUrls: string[];
   variations: Array<{
     id: string;
     name: string;
@@ -43,12 +45,15 @@ export const load: PageServerLoad = async () => {
     const items: CatalogItem[] = (result.objects ?? [])
       .filter(o => o.type === 'ITEM')
       .map(o => {
-        const firstImageId = o.itemData?.imageIds?.[0];
+        const photos = (o.itemData?.imageIds ?? [])
+          .map(id => imageUrls.get(id))
+          .filter((u): u is string => !!u);
         return {
           id: o.id ?? '',
           name: o.itemData?.name ?? '',
           description: o.itemData?.description ?? '',
-          imageUrl: firstImageId ? imageUrls.get(firstImageId) : undefined,
+          imageUrl: photos[0],
+          imageUrls: photos,
           variations: (o.itemData?.variations ?? []).map((v: any) => ({
             id: v.id ?? '',
             name: v.itemVariationData?.name ?? '',
