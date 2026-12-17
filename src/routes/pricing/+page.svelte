@@ -2,8 +2,10 @@
   import { page } from '$app/stores';
   import { Zap, Calendar, Clock, ArrowRight, CheckCircle2, Info } from 'lucide-svelte';
 
-  // Membership price from Square (root layout data), e.g. "$9.95"
+  // Membership prices from Square (root layout data), e.g. "$9.95".
+  // yearlyPrice is null when no yearly plan is offered.
   const price = $derived($page.data.membershipPrice ?? '$9.95');
+  const yearlyPrice = $derived<string | null>($page.data.yearlyMembershipPrice ?? null);
   import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
 
@@ -71,7 +73,7 @@
     <p class="overline">Transparent Pricing</p>
     <h1 class="page-title font-display">A Gym Membership<br />for Car Enthusiasts.</h1>
     <p class="page-sub">
-      Membership gets you in the door at {price}/month. Bay time is booked and billed separately —
+      Membership gets you in the door at {price}/month{yearlyPrice ? ` (or ${yearlyPrice}/year)` : ''}. Bay time is booked and billed separately —
       you only pay for the hours you use.
     </p>
     <div class="pricing-notice">
@@ -102,7 +104,7 @@
         <div class="membership-rate">
           <span class="rate-label font-mono-spec">Monthly Membership</span>
           <span class="rate-value-lg font-display">{price}<span class="rate-unit">/ month</span></span>
-          <span class="rate-note"> </span>
+          <span class="rate-note">{yearlyPrice ? `or ${yearlyPrice} / year, billed yearly` : ' '}</span>
         </div>
       </div>
 

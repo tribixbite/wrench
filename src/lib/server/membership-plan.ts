@@ -4,9 +4,13 @@ import { env } from '$env/dynamic/private';
 import { square, LOCATION_ID } from '$lib/server/square';
 
 /**
- * The membership subscription plan the website sells, read from Square.
+ * The membership subscription plans the website sells, read from Square.
  *
- * SQUARE_MEMBERSHIP_PLAN_VARIATION_ID picks the plan variation. Two kinds work:
+ *   monthly — SQUARE_MEMBERSHIP_PLAN_VARIATION_ID (required to sell online)
+ *   yearly  — SQUARE_YEARLY_PLAN_VARIATION_ID (optional; when unset or
+ *             unreadable the yearly option simply isn't offered)
+ *
+ * Each env var picks a plan variation. Two kinds of plan work:
  *
  *   STATIC   — legacy plan with a fixed price on the plan itself
  *              ("$10.00/month" in the Square dashboard).
@@ -24,10 +28,22 @@ import { square, LOCATION_ID } from '$lib/server/square';
 /** Shown when Square can't be reached. Keep in step with the Square item. */
 export const FALLBACK_PRICE_CENTS = 995;
 
+export type PlanKind = 'monthly' | 'yearly';
+
+export function isPlanKind(v: unknown): v is PlanKind {
+  return v === 'monthly' || v === 'yearly';
+}
+
+function planVariationIdFor(kind: PlanKind): string | undefined {
+  const raw = kind === 'yearly' ? env.SQUARE_YEARLY_PLAN_VARIATION_ID : env.SQUARE_MEMBERSHIP_PLAN_VARIATION_ID;
+  return raw?.trim() || undefined;
+}
+
 export interface MembershipPlan {
+  kind: PlanKind;
   planVariationId: string;
   pricing: 'STATIC' | 'RELATIVE';
-  /** Monthly (per-cycle) price, from the plan (STATIC) or linked item (RELATIVE). */
+  /** Price per billing cycle, from the plan (STATIC) or linked item (RELATIVE). */
   priceCents: number | null;
   /** Linked catalog item variation (RELATIVE only) — goes in the order template. */
   itemVariationId: string | null;
@@ -38,21 +54,22 @@ export interface MembershipPlan {
 export class MembershipPlanError extends Error {}
 
 const CACHE_MS = 10 * 60 * 1000;
-let cache: { at: number; id: string; plan: MembershipPlan } | null = null;
+const cache = new Map<string, { at: number; plan: MembershipPlan }>();
 
 function moneyCents(m: Square.Money | null | undefined): number | null {
   return m?.amount != null ? Number(m.amount) : null;
 }
 
 /**
- * Reads the configured plan from Square (cached 10 minutes).
- * Returns null when SQUARE_MEMBERSHIP_PLAN_VARIATION_ID isn't set.
+ * Reads the configured monthly or yearly plan from Square (cached 10 minutes).
+ * Returns null when that plan's env var isn't set.
  * Throws MembershipPlanError when the plan exists but can't be used.
  */
-export async function getMembershipPlan(): Promise<MembershipPlan | null> {
-  const id = env.SQUARE_MEMBERSHIP_PLAN_VARIATION_ID?.trim();
+export async function getMembershipPlan(kind: PlanKind = 'monthly'): Promise<MembershipPlan | null> {
+  const id = planVariationIdFor(kind);
   if (!id) return null;
-  if (cache && cache.id === id && Date.now() - cache.at < CACHE_MS) return cache.plan;
+  const hit = cache.get(id);
+  if (hit && Date.now() - hit.at < CACHE_MS) return { ...hit.plan, kind };
 
   const { objects } = await square.catalog.batchGet({ objectIds: [id] });
   const variation = objects?.find((o) => o.type === 'SUBSCRIPTION_PLAN_VARIATION') as
@@ -71,6 +88,7 @@ export async function getMembershipPlan(): Promise<MembershipPlan | null> {
     // STATIC / legacy — price lives on the first phase.
     const first = phases[0];
     plan = {
+      kind,
       planVariationId: id,
       pricing: 'STATIC',
       priceCents: moneyCents(first?.pricing?.priceMoney ?? first?.recurringPriceMoney),
@@ -106,6 +124,7 @@ export async function getMembershipPlan(): Promise<MembershipPlan | null> {
     }
 
     plan = {
+      kind,
       planVariationId: id,
       pricing: 'RELATIVE',
       priceCents: moneyCents(itemVariation.itemVariationData?.priceMoney),
@@ -114,7 +133,7 @@ export async function getMembershipPlan(): Promise<MembershipPlan | null> {
     };
   }
 
-  cache = { at: Date.now(), id, plan };
+  cache.set(id, { at: Date.now(), plan });
   return plan;
 }
 
@@ -148,19 +167,32 @@ export function formatPrice(cents: number): string {
   return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
 }
 
-/**
- * Display price for the site ("$9.95"). Never throws: falls back to
- * FALLBACK_PRICE_CENTS if Square is slow or the plan can't be read.
- */
-export async function membershipPriceLabel(): Promise<string> {
+/** Plan lookup that gives up after 3s and never throws (null on failure). */
+async function planQuietly(kind: PlanKind): Promise<MembershipPlan | null> {
   try {
-    const plan = await Promise.race([
-      getMembershipPlan(),
+    return await Promise.race([
+      getMembershipPlan(kind),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000))
     ]);
-    return formatPrice(plan?.priceCents ?? FALLBACK_PRICE_CENTS);
   } catch (err) {
-    console.error('[membership-plan] price lookup failed:', err instanceof Error ? err.message : err);
-    return formatPrice(FALLBACK_PRICE_CENTS);
+    console.error(`[membership-plan] ${kind} price lookup failed:`, err instanceof Error ? err.message : err);
+    return null;
   }
+}
+
+export interface MembershipPrices {
+  /** e.g. "$9.95" — falls back to FALLBACK_PRICE_CENTS if Square can't be read. */
+  monthly: string;
+  /** e.g. "$99" — null when no yearly plan is configured or it can't be priced,
+   *  in which case the yearly option isn't offered anywhere on the site. */
+  yearly: string | null;
+}
+
+/** Display prices for the site, read from Square. Never throws. */
+export async function membershipPrices(): Promise<MembershipPrices> {
+  const [monthly, yearly] = await Promise.all([planQuietly('monthly'), planQuietly('yearly')]);
+  return {
+    monthly: formatPrice(monthly?.priceCents ?? FALLBACK_PRICE_CENTS),
+    yearly: yearly?.priceCents != null ? formatPrice(yearly.priceCents) : null
+  };
 }

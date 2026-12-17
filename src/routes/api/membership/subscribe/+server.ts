@@ -12,8 +12,8 @@
  */
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { square, LOCATION_ID } from '$lib/server/square';
-import { getMembershipPlan, subscriptionPhases, type MembershipPlan } from '$lib/server/membership-plan';
+import { square, LOCATION_ID, getMembershipStatus } from '$lib/server/square';
+import { getMembershipPlan, subscriptionPhases, isPlanKind, type MembershipPlan } from '$lib/server/membership-plan';
 import { nanoid } from 'nanoid';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -34,18 +34,38 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return json({ error: 'Card information is required.' }, { status: 400 });
   }
 
+  // Monthly (default) or yearly.
+  const kind = body.plan ?? 'monthly';
+  if (!isPlanKind(kind)) {
+    return json({ error: 'Pick a monthly or yearly membership.' }, { status: 400 });
+  }
+
+  // Don't start a second membership on top of an active one (e.g. yearly on
+  // top of monthly) — the dashboard only offers this to non-members, but the
+  // endpoint can be called directly.
+  if (user.squareCustomerId && (await getMembershipStatus(user.squareCustomerId)) === 'active') {
+    return json({ error: 'You already have an active membership.' }, { status: 409 });
+  }
+
   // Read the plan before touching the card, so a misconfigured plan never
   // leaves a saved card behind.
   let plan: MembershipPlan | null;
   try {
-    plan = await getMembershipPlan();
+    plan = await getMembershipPlan(kind);
   } catch (e) {
-    console.error('[subscribe] membership plan lookup failed:', e instanceof Error ? e.message : e);
+    console.error(`[subscribe] ${kind} membership plan lookup failed:`, e instanceof Error ? e.message : e);
     plan = null;
   }
   if (!plan) {
-    console.error('[subscribe] no usable membership plan (check SQUARE_MEMBERSHIP_PLAN_VARIATION_ID)');
-    return json({ error: 'Membership enrollment is temporarily unavailable. Contact info@thewrench.club.' }, { status: 503 });
+    console.error(`[subscribe] no usable ${kind} membership plan (check SQUARE_${kind === 'yearly' ? 'YEARLY' : 'MEMBERSHIP'}_PLAN_VARIATION_ID)`);
+    return json(
+      {
+        error: kind === 'yearly'
+          ? 'Yearly membership isn\'t available right now. Please choose monthly or contact info@thewrench.club.'
+          : 'Membership enrollment is temporarily unavailable. Contact info@thewrench.club.'
+      },
+      { status: 503 }
+    );
   }
 
   // Ensure the user has a Square customer ID (should always be set from registration,

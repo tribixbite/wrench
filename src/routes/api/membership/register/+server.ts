@@ -28,7 +28,7 @@ import { square, LOCATION_ID } from '$lib/server/square';
 import { env } from '$env/dynamic/private';
 import { isAdminEmail, ALLOWLIST_DENY_MSG } from '$lib/server/auth-allowlist';
 import { canRegister } from '$lib/server/signup-gate';
-import { getMembershipPlan, subscriptionPhases, type MembershipPlan } from '$lib/server/membership-plan';
+import { getMembershipPlan, subscriptionPhases, isPlanKind, type MembershipPlan } from '$lib/server/membership-plan';
 import { sendEmailVerification, sendRegistrationWelcome } from '$lib/server/email';
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
@@ -65,16 +65,27 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 
   // Read the plan up front so a misconfigured plan fails before any Square
   // customer or card is created.
+  const kind = body.plan ?? 'monthly';
+  if (!isPlanKind(kind)) {
+    return json({ error: 'Pick a monthly or yearly membership.' }, { status: 400 });
+  }
   let plan: MembershipPlan | null = null;
   if (!isTestBypass) {
     try {
-      plan = await getMembershipPlan();
+      plan = await getMembershipPlan(kind);
     } catch (e) {
-      console.error('[register] membership plan lookup failed:', e instanceof Error ? e.message : e);
+      console.error(`[register] ${kind} membership plan lookup failed:`, e instanceof Error ? e.message : e);
     }
     if (!plan) {
-      console.error('[register] no usable membership plan (check SQUARE_MEMBERSHIP_PLAN_VARIATION_ID)');
-      return json({ error: 'Membership enrollment is temporarily unavailable. Contact info@thewrench.club.' }, { status: 503 });
+      console.error(`[register] no usable ${kind} membership plan`);
+      return json(
+        {
+          error: kind === 'yearly'
+            ? 'Yearly membership isn\'t available right now. Please choose monthly or contact info@thewrench.club.'
+            : 'Membership enrollment is temporarily unavailable. Contact info@thewrench.club.'
+        },
+        { status: 503 }
+      );
     }
   }
 

@@ -2,8 +2,10 @@
   import { page } from '$app/stores';
   import SEO from '$lib/components/layout/SEO.svelte';
 
-  // Membership price from Square (root layout data), e.g. "$9.95"
+  // Membership prices from Square (root layout data), e.g. "$9.95".
+  // yearlyPrice is null when no yearly plan is offered.
   const price = $derived($page.data.membershipPrice ?? '$9.95');
+  const yearlyPrice = $derived<string | null>($page.data.yearlyMembershipPrice ?? null);
 </script>
 
 <SEO
@@ -79,12 +81,23 @@
         </p>
 
         <h3>Billing</h3>
-        <p>
-          Membership is billed monthly at the rate displayed during signup
-          (currently <strong>{price}/month</strong>). Your membership auto-renews
-          on the same date each month and your card on file is charged
-          automatically. All billing is processed by Square.
-        </p>
+        {#if yearlyPrice}
+          <p>
+            Membership is billed monthly or yearly, depending on the plan you
+            choose, at the rate displayed during signup (currently
+            <strong>{price}/month</strong> or <strong>{yearlyPrice}/year</strong>).
+            Your membership auto-renews on the same date each month (monthly) or
+            each year (yearly), and your card on file is charged automatically.
+            All billing is processed by Square.
+          </p>
+        {:else}
+          <p>
+            Membership is billed monthly at the rate displayed during signup
+            (currently <strong>{price}/month</strong>). Your membership auto-renews
+            on the same date each month and your card on file is charged
+            automatically. All billing is processed by Square.
+          </p>
+        {/if}
 
         <h3>Cancellation</h3>
         <p>

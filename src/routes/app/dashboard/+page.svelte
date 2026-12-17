@@ -19,8 +19,16 @@
 
   const { data }: Props = $props();
 
-  // Membership price from Square (root layout data), e.g. "$9.95"
-  const price = $derived($page.data.membershipPrice ?? '$9.95');
+  // Membership prices from Square (root layout data), e.g. "$9.95". The yearly
+  // price is null when no yearly plan is set up — then only monthly is offered.
+  const monthlyPrice = $derived($page.data.membershipPrice ?? '$9.95');
+  const yearlyPrice = $derived<string | null>($page.data.yearlyMembershipPrice ?? null);
+
+  let chosenPlan = $state<'monthly' | 'yearly'>('monthly');
+  const isYearly = $derived(chosenPlan === 'yearly' && !!yearlyPrice);
+  const price = $derived(isYearly ? yearlyPrice! : monthlyPrice);
+  const per = $derived(isYearly ? '/yr' : '/mo');
+  const planName = $derived(isYearly ? 'Yearly Membership' : 'Monthly Membership');
 
   // Show membership required notice if redirected from reservations
   const membershipRequired = $derived($page.url.searchParams.get('membership') === 'required');
@@ -81,7 +89,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ cardNonce: result.token })
+        body: JSON.stringify({ cardNonce: result.token, plan: isYearly ? 'yearly' : 'monthly' })
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -188,9 +196,24 @@
             </div>
             <div class="member-price">
               <span class="price-amount">{price}</span>
-              <span class="price-period">/mo</span>
+              <span class="price-period">{per}</span>
             </div>
           </div>
+
+          {#if yearlyPrice && !paySuccess}
+            <div class="plan-choice" role="radiogroup" aria-label="Billing">
+              <label class="plan-opt" class:selected={!isYearly}>
+                <input type="radio" name="plan" value="monthly" bind:group={chosenPlan} disabled={submitting} />
+                <span class="plan-opt-name">Monthly</span>
+                <span class="plan-opt-price">{monthlyPrice}/mo</span>
+              </label>
+              <label class="plan-opt" class:selected={isYearly}>
+                <input type="radio" name="plan" value="yearly" bind:group={chosenPlan} disabled={submitting} />
+                <span class="plan-opt-name">Yearly</span>
+                <span class="plan-opt-price">{yearlyPrice}/yr</span>
+              </label>
+            </div>
+          {/if}
 
           <ul class="member-perks">
             <li><CheckCircle2 size={15} /> Unlimited bay reservations</li>
@@ -205,7 +228,7 @@
             </div>
           {:else if !showPayForm}
             <button class="btn btn-primary" onclick={openPayForm}>
-              <CreditCard size={16} /> Buy Membership — {price}/mo
+              <CreditCard size={16} /> Buy Membership — {price}{per}
             </button>
           {:else}
             {#if payError}
@@ -217,7 +240,7 @@
 
             <div class="pay-box">
               <div class="pay-header-row">
-                <span class="pay-label">Monthly Membership · {price}/mo</span>
+                <span class="pay-label">{planName} · {price}{per}</span>
                 <span class="pay-secure"><Lock size={11} /> Secured by Square</span>
               </div>
               <div class="card-field-wrap">
@@ -233,7 +256,7 @@
                 {#if submitting}
                   <Loader2 size={16} class="spin" /> Processing…
                 {:else}
-                  <CreditCard size={16} /> Confirm {price}/mo Membership
+                  <CreditCard size={16} /> Confirm {price}{per} Membership
                 {/if}
               </button>
               <button class="btn-cancel" onclick={() => { showPayForm = false; if (cardInstance) try { cardInstance.destroy(); } catch {} cardInstance = null; sdkReady = false; }}>
@@ -375,6 +398,24 @@
 
   /* ── Membership card ── */
   .membership-card { padding: 1.75rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+  /* Monthly / Yearly choice (shown only when a yearly plan is set up) */
+  .plan-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
+  .plan-opt {
+    position: relative;
+    display: flex; flex-direction: column; gap: 0.125rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border); border-radius: 0.625rem;
+    background: var(--bg-card); cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .plan-opt:hover { border-color: var(--accent); }
+  .plan-opt.selected { border-color: var(--accent); background: var(--accent-muted); }
+  .plan-opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .plan-opt:has(input:focus-visible) { outline: 2px solid var(--ring, var(--accent)); outline-offset: 2px; }
+  .plan-opt-name { font-size: 0.875rem; font-weight: 700; color: var(--text-primary); }
+  .plan-opt-price { font-size: 0.8125rem; color: var(--text-secondary); }
+  .plan-opt.selected .plan-opt-price { color: var(--accent-text, var(--accent)); }
 
   .member-card-header {
     display: flex;

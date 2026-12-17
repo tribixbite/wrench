@@ -2,7 +2,7 @@ import type { LayoutServerLoad } from './$types';
 import { env } from '$env/dynamic/private';
 import { building } from '$app/environment';
 import { cartCount } from '$lib/server/merch';
-import { membershipPriceLabel, formatPrice, FALLBACK_PRICE_CENTS } from '$lib/server/membership-plan';
+import { membershipPrices, formatPrice, FALLBACK_PRICE_CENTS } from '$lib/server/membership-plan';
 
 /**
  * Layout-wide server data:
@@ -19,7 +19,17 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
   // Membership price ("$9.95") from the Square plan/item, cached 10 min, with a
   // fallback — so pages never show a price that differs from the charge.
   // Skipped while prerendering at build time (no Square call during builds).
-  const membershipPrice = building ? formatPrice(FALLBACK_PRICE_CENTS) : await membershipPriceLabel();
+  // yearlyMembershipPrice is null when no yearly plan is set up — pages then
+  // don't mention a yearly option at all.
+  const prices = building
+    ? { monthly: formatPrice(FALLBACK_PRICE_CENTS), yearly: null }
+    : await membershipPrices();
   // Merch cart item count for the header icon (cookie only — no Square call).
-  return { user: locals.user, buildId: sha, cartCount: cartCount(cookies), membershipPrice };
+  return {
+    user: locals.user,
+    buildId: sha,
+    cartCount: cartCount(cookies),
+    membershipPrice: prices.monthly,
+    yearlyMembershipPrice: prices.yearly
+  };
 };
