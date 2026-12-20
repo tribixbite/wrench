@@ -77,12 +77,12 @@
       {:else}
         <a href="/auth/login" class="nav-link text-sm font-medium" data-umami-event="header-login-click">Member Login</a>
         <a
-          href="#waitlist"
+          href="/auth/register"
           class="btn btn-primary py-2 px-5 text-sm"
           onclick={closeMobile}
-          data-umami-event="header-waitlist-click"
+          data-umami-event="header-register-click"
         >
-          Join Waitlist
+          Create Account
         </a>
       {/if}
     </div>
@@ -161,12 +161,12 @@
               Member Login
             </a>
             <a
-              href="#waitlist"
+              href="/auth/register"
               class="mobile-cta-btn cta-waitlist"
               onclick={closeMobile}
-              data-umami-event="mobilenav-waitlist-click"
+              data-umami-event="mobilenav-register-click"
             >
-              Join Waitlist
+              Create Account
             </a>
           {/if}
         </div>

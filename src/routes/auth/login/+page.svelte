@@ -112,7 +112,7 @@
           Create an account
         </a>
       {:else}
-        <p>Not a member yet? <a href="/" class="auth-link">Join the waitlist</a></p>
+        <p>New here? <a href="/auth/register" class="auth-link">Create an account</a></p>
         <p class="shop-member">
           Bought a membership at the shop?
           <a href="/auth/register" class="auth-link">Create your account</a> with the same email.

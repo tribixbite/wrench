@@ -1,6 +1,6 @@
 <script lang="ts">
   import { MapPin, ExternalLink, ArrowRight } from 'lucide-svelte';
-  import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
+  import JoinCta from '$lib/components/marketing/JoinCta.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
   import { env } from '$env/dynamic/public';
 
@@ -194,20 +194,19 @@ I am excited to take my expertise as a mechanic and auto shop owner, and use it 
   </div>
 </section>
 
-<!-- Waitlist CTA -->
-<section id="waitlist" class="section" style="background: var(--bg-secondary)">
+<!-- Join CTA -->
+<section id="join" class="section" style="background: var(--bg-secondary)">
   <div class="container mx-auto px-6">
     <div class="cta-inner">
       <div>
         <div class="divider"></div>
-        <h2 class="section-title font-display">Join the Community<br />Before We Open</h2>
+        <h2 class="section-title font-display">Join the<br />Community</h2>
         <p style="color: var(--text-secondary); margin-top: 0.75rem; font-size: 1.0625rem;">
-          Get early access, founding member rates, and the first look at the schedule when
-          we open our doors in 2026.
+          Create your account to manage your membership and book bay time online.
         </p>
       </div>
       <div class="form-wrap">
-        <WaitlistForm />
+        <JoinCta />
       </div>
     </div>
   </div>

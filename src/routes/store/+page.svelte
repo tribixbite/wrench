@@ -2,7 +2,7 @@
   import { ShoppingBag, ShoppingCart, Check, Gift, Shirt, ArrowRight, Wrench, MapPin } from 'lucide-svelte';
   import { merchEnhance } from '$lib/merch-enhance';
   import MerchGallery from '$lib/components/store/MerchGallery.svelte';
-  import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
+  import JoinCta from '$lib/components/marketing/JoinCta.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
   import { env } from '$env/dynamic/public';
   import type { CatalogItem } from './+page.server';
@@ -156,8 +156,7 @@
       </h2>
       {#if !hasMerch}
         <p class="section-sub">
-          Our online store launches when Wrench Club opens. Join the waitlist for early access
-          to founding member merch drops.
+          Online merch is coming soon.
         </p>
       {/if}
     </div>
@@ -295,20 +294,19 @@
   </div>
 </section>
 
-<!-- Waitlist -->
-<section id="waitlist" class="section" style="background: var(--bg-primary)">
+<!-- Join -->
+<section id="join" class="section" style="background: var(--bg-primary)">
   <div class="container mx-auto px-6">
     <div class="cta-inner">
       <div>
         <div class="divider"></div>
-        <h2 class="section-title font-display">Get Notified<br />at Launch</h2>
+        <h2 class="section-title font-display">Join<br />the Club</h2>
         <p style="color: var(--text-secondary); margin-top: 0.75rem; font-size: 1.0625rem; line-height: 1.7;">
-          Join the waitlist to be first to know when the store goes live — and when
-          Wrench Club opens its doors in 2026.
+          Create your account to manage your membership and book bay time online.
         </p>
       </div>
       <div class="form-wrap">
-        <WaitlistForm />
+        <JoinCta />
       </div>
     </div>
   </div>

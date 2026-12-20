@@ -55,18 +55,14 @@ test.describe('Home page (/)', () => {
     await expect(page.locator('.badge')).toContainText('Grand Rapids');
   });
 
-  test('waitlist section is on the page', async ({ page }) => {
+  test('join section is on the page', async ({ page }) => {
     await page.goto('/');
-    const waitlistSection = page.locator('#waitlist');
-    await expect(waitlistSection).toBeVisible();
+    await expect(page.locator('#join')).toBeVisible();
   });
 
-  test('"Join the Waitlist" CTA scrolls to waitlist section', async ({ page }) => {
+  test('"Create Account" CTA points to /auth/register', async ({ page }) => {
     await page.goto('/');
-    await page.click('a[href="#waitlist"]');
-    // After clicking the anchor, waitlist section should be visible in viewport
-    const waitlist = page.locator('#waitlist');
-    await expect(waitlist).toBeInViewport({ ratio: 0.3 });
+    await expect(page.locator('.hero-ctas a[href="/auth/register"]')).toBeVisible();
   });
 
   test('"See Pricing" link points to /pricing', async ({ page }) => {
@@ -90,11 +86,9 @@ test.describe('Pricing page (/pricing)', () => {
     await expect(body).toContainText('Bay');
   });
 
-  test('waitlist form is present on pricing page', async ({ page }) => {
+  test('create account link is present on pricing page', async ({ page }) => {
     await gotoOrSkipIfCloudflare(page, '/pricing');
-    // Pricing page includes the WaitlistForm component — it uses type="email" with bind:value, no name attr
-    const emailInput = page.locator('input[type="email"]').first();
-    await expect(emailInput).toBeVisible();
+    await expect(page.locator('#join a[href="/auth/register"]')).toBeVisible();
   });
 });
 

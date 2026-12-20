@@ -6,7 +6,7 @@
   // yearlyPrice is null when no yearly plan is offered.
   const price = $derived($page.data.membershipPrice ?? '$9.95');
   const yearlyPrice = $derived<string | null>($page.data.yearlyMembershipPrice ?? null);
-  import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
+  import JoinCta from '$lib/components/marketing/JoinCta.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
 
   const benefits = [
@@ -60,8 +60,8 @@
       Your Wrench Club membership isn't just a bay rental. It's access to a professional facility,
       a community of enthusiasts, and every tool you'd ever need — just {price}/month{yearlyPrice ? ` or ${yearlyPrice}/year` : ''}.
     </p>
-    <a href="#waitlist" class="btn btn-primary btn-lg" style="margin-top: 0.5rem;">
-      Join the Waitlist <ArrowRight size={18} />
+    <a href="/auth/register" class="btn btn-primary btn-lg" style="margin-top: 0.5rem;">
+      Create Account <ArrowRight size={18} />
     </a>
   </div>
 </div>
@@ -127,19 +127,19 @@
   </div>
 </section>
 
-<!-- Waitlist CTA -->
-<section id="waitlist" class="section" style="background: var(--bg-secondary)">
+<!-- Join CTA -->
+<section id="join" class="section" style="background: var(--bg-secondary)">
   <div class="container mx-auto px-6">
     <div class="cta-inner">
       <div>
         <div class="divider"></div>
-        <h2 class="section-title font-display">Founding Member Benefits</h2>
+        <h2 class="section-title font-display">Ready to Join?</h2>
         <p style="color: var(--text-secondary); margin-top: 0.75rem; font-size: 1.0625rem; line-height: 1.7;">
-          Join the waitlist now and lock in founding member pricing when we open in 2026.
+          Create your account to manage your membership and book bay time online.
         </p>
       </div>
       <div class="form-wrap">
-        <WaitlistForm />
+        <JoinCta />
       </div>
     </div>
   </div>

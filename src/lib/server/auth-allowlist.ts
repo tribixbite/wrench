@@ -47,7 +47,7 @@ export function isAllowlistActive(): boolean {
 /** Public-facing message shown when registration is denied. */
 export const ALLOWLIST_DENY_MSG =
   "Member sign-ups aren't open right now. Bought a membership at the shop? Sign up with the same email you gave us. " +
-  "Otherwise, join the waitlist below and we'll email you when accounts go live.";
+  "Otherwise, ask us at the front desk and we'll get you set up.";
 
 /**
  * Auto-promote list. Any email in AUTH_ADMIN_EMAILS gets `role='admin'` —

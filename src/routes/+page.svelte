@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Wrench, Car, Shield, Users, Zap, CheckCircle2, ArrowRight, MapPin } from 'lucide-svelte';
-  import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
+  import JoinCta from '$lib/components/marketing/JoinCta.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
 
   const features = [
@@ -94,8 +94,8 @@
 
     <!-- CTAs -->
     <div class="hero-ctas">
-      <a href="#waitlist" class="btn btn-primary btn-lg">
-        Join the Waitlist
+      <a href="/auth/register" class="btn btn-primary btn-lg" data-umami-event="hero-register-click">
+        Create Account
         <ArrowRight size={18} />
       </a>
       <a href="/pricing" class="btn btn-ghost btn-lg">
@@ -222,8 +222,8 @@
   </div>
 </section>
 
-<!-- ── WAITLIST ────────────────────────────────────────────────────────── -->
-<section id="waitlist" class="section waitlist-section">
+<!-- ── JOIN ────────────────────────────────────────────────────────── -->
+<section id="join" class="section waitlist-section">
   <div class="waitlist-bg"></div>
   <div class="container mx-auto px-6 relative z-10">
     <div class="waitlist-inner">
@@ -231,12 +231,12 @@
         <div class="divider"></div>
         <h2 class="section-title font-display">Be First Through<br />the Garage Door</h2>
         <p style="color: var(--text-secondary); margin-top: 1rem; line-height: 1.7;">
-          Sign up to receive launch updates, founding member offers,
-          and the first look at availability when we open in 2026.
+          Create your account to manage your membership, book bay time,
+          and keep your gift card balance in one place.
         </p>
       </div>
       <div class="waitlist-form-wrap">
-        <WaitlistForm />
+        <JoinCta />
       </div>
     </div>
   </div>

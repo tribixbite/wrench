@@ -6,7 +6,7 @@
   // yearlyPrice is null when no yearly plan is offered.
   const price = $derived($page.data.membershipPrice ?? '$9.95');
   const yearlyPrice = $derived<string | null>($page.data.yearlyMembershipPrice ?? null);
-  import WaitlistForm from '$lib/components/marketing/WaitlistForm.svelte';
+  import JoinCta from '$lib/components/marketing/JoinCta.svelte';
   import SEO from '$lib/components/layout/SEO.svelte';
 
   const bayTypes = [
@@ -79,7 +79,7 @@
     <div class="pricing-notice">
       <Info size={16} style="color: var(--accent); flex-shrink: 0; margin-top: 2px;" />
       <span>
-        Rates shown are launch pricing. Join the waitlist for opening updates and member onboarding.
+        Rates shown are launch pricing.
       </span>
     </div>
   </div>
@@ -197,19 +197,18 @@
 </section>
 
 <!-- CTA -->
-<section id="waitlist" class="section waitlist-cta" style="background: var(--bg-primary)">
+<section id="join" class="section waitlist-cta" style="background: var(--bg-primary)">
   <div class="container mx-auto px-6">
     <div class="waitlist-inner">
       <div>
         <div class="divider"></div>
         <h2 class="section-title font-display">Ready to Join<br />the Club?</h2>
         <p style="color: var(--text-secondary); margin-top: 0.75rem;">
-          Add your email to the waitlist. We'll send opening updates, onboarding details, and
-          first pick of the bay schedule when Wrench Club opens in 2026.
+          Create your account to manage your membership and book bay time online.
         </p>
       </div>
       <div class="form-wrap">
-        <WaitlistForm />
+        <JoinCta />
       </div>
     </div>
   </div>
