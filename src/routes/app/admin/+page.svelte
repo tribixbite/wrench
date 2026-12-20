@@ -1,11 +1,18 @@
 <script lang="ts">
   import { Users, List, Mail, Calendar, Shield } from 'lucide-svelte';
 
+  type MemberDot = 'active' | 'ending' | 'inactive' | 'none';
+  interface DotStatus {
+    dot: MemberDot;
+    detail: string;
+  }
+
   interface WaitlistEntry {
     id: string;
     email: string;
     name: string | null;
     createdAt: Date | null;
+    membership: DotStatus | null;
   }
 
   interface UserRow {
@@ -14,16 +21,25 @@
     email: string;
     role: string;
     createdAt: Date | null;
+    membership: DotStatus | null;
   }
 
   interface Props {
     data: {
       waitlistEntries: WaitlistEntry[];
       allUsers: UserRow[];
+      membershipTally: { active: number; ending: number; inactive: number } | null;
     };
   }
 
   const { data }: Props = $props();
+
+  const DOT_LABEL: Record<MemberDot, string> = {
+    active: 'Active',
+    ending: 'Ending',
+    inactive: 'Inactive',
+    none: 'No membership'
+  };
 
   function formatDate(d: Date | null): string {
     if (!d) return '—';
@@ -59,6 +75,13 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
+{#snippet memberDot(m: DotStatus | null)}
+  {#if m}
+    <span class="dot dot-{m.dot}" title={m.detail} aria-hidden="true"></span>
+    <span class="sr-only">{DOT_LABEL[m.dot]}: {m.detail}.</span>
+  {/if}
+{/snippet}
+
 <div class="admin">
   <div class="admin-header">
     <div>
@@ -76,6 +99,29 @@
       </div>
     </div>
   </div>
+
+  <!-- Membership tally (everyone with a membership in Square, not just people listed here) -->
+  {#if data.membershipTally}
+    <div class="tally" aria-label="Memberships in Square">
+      <span class="tally-item" title="Active and renewing">
+        <span class="dot dot-active" aria-hidden="true"></span>
+        <strong>{data.membershipTally.active}</strong> active
+      </span>
+      <span class="tally-item" title="Cancelled but still paid up, or paused">
+        <span class="dot dot-ending" aria-hidden="true"></span>
+        <strong>{data.membershipTally.ending}</strong> ending
+      </span>
+      <span class="tally-item" title="Membership cancelled or expired">
+        <span class="dot dot-inactive" aria-hidden="true"></span>
+        <strong>{data.membershipTally.inactive}</strong> inactive
+      </span>
+      <span class="tally-legend">
+        <span class="dot dot-none" aria-hidden="true"></span> never had one · hover a dot for details
+      </span>
+    </div>
+  {:else}
+    <p class="tally-error">Membership status unavailable right now (couldn't reach Square). Refresh to try again.</p>
+  {/if}
 
   <!-- Tabs -->
   <div class="tabs" role="tablist" aria-label="Admin sections" onkeydown={onTabKeydown}>
@@ -133,7 +179,8 @@
               {#each data.waitlistEntries as entry, i}
                 <tr>
                   <td class="row-num">{i + 1}</td>
-                  <td>
+                  <td class="dot-cell">
+                    {@render memberDot(entry.membership)}
                     <a href="mailto:{entry.email}" class="email-link">{entry.email}</a>
                   </td>
                   <td class="name-cell">{entry.name ?? '—'}</td>
@@ -179,7 +226,10 @@
               {#each data.allUsers as user, i}
                 <tr>
                   <td class="row-num">{i + 1}</td>
-                  <td class="name-cell">{user.name}</td>
+                  <td class="name-cell dot-cell">
+                    {@render memberDot(user.membership)}
+                    {user.name}
+                  </td>
                   <td>
                     <a href="mailto:{user.email}" class="email-link">{user.email}</a>
                   </td>
@@ -258,6 +308,71 @@
     border: 1px solid var(--border);
     padding: 0.375rem 0.875rem;
     border-radius: 999px;
+  }
+
+  /* Membership dots + tally */
+  .dot {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-active { background: #22c55e; box-shadow: 0 0 0 3px rgb(34 197 94 / 0.18); }
+  .dot-ending { background: #eab308; box-shadow: 0 0 0 3px rgb(234 179 8 / 0.18); }
+  .dot-inactive { background: #ef4444; box-shadow: 0 0 0 3px rgb(239 68 68 / 0.18); }
+  .dot-none { background: var(--text-muted); opacity: 0.55; }
+
+  .dot-cell {
+    white-space: nowrap;
+  }
+  .dot-cell .dot {
+    margin-right: 0.5rem;
+    vertical-align: middle;
+    cursor: help;
+  }
+
+  .tally {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    margin: -1rem 0 1.5rem;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+  }
+  .tally-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .tally-item strong {
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .tally-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+  }
+  .tally-error {
+    margin: -1rem 0 1.5rem;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   /* Tabs */
