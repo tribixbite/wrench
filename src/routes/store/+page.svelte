@@ -9,6 +9,11 @@
 
   const supportEmail = env.PUBLIC_SUPPORT_EMAIL || 'info@thewrench.club';
 
+  // Square-hosted eGift card order page (Square Dashboard → Gift Cards → eGift
+  // cards). Square takes payment, emails the card, and the balance is
+  // redeemable at the register. ML3STFYB6KTV8 is our Square merchant ID.
+  const EGIFT_URL = env.PUBLIC_EGIFT_URL || 'https://app.squareup.com/gift/ML3STFYB6KTV8/order';
+
   interface Props {
     data: {
       merch: CatalogItem[];
@@ -268,16 +273,23 @@
       <div>
         <h3 class="gift-title font-display">Bay Credits Make the Best Gift</h3>
         <p class="gift-desc">
-          Know a car enthusiast who doesn't have a lift? Bay credits work for any bay type,
-          never expire, and are redeemable through our booking system.
-          Gift cards sold in any denomination — contact us to arrange.
+          Know a car enthusiast who doesn't have a lift? Send a Wrench Club eGift card straight to their inbox.
+          It never expires and can be spent at the front desk on
+          bay time, merch, or anything else we sell.
         </p>
-        <a
-          href="mailto:{supportEmail}?subject=Bay Credit Gift Card"
-          class="btn btn-outline mt-4 inline-flex"
-        >
-          Inquire About Gift Cards <ArrowRight size={16} />
-        </a>
+        <div class="gift-actions">
+          <a
+            href={EGIFT_URL}
+            target="_blank"
+            rel="noopener"
+            class="btn btn-primary inline-flex"
+          >
+            Buy a Gift Card <ArrowRight size={16} />
+          </a>
+          <a href="mailto:{supportEmail}?subject=Gift Card Question" class="gift-question">
+            Questions? Email us
+          </a>
+        </div>
       </div>
     </div>
   </div>
@@ -712,6 +724,22 @@
     line-height: 1.7;
     margin: 0;
   }
+
+  .gift-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    margin-top: 1.25rem;
+  }
+
+  .gift-question {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .gift-question:hover { color: var(--accent); }
 
   /* Waitlist CTA */
   .cta-inner {
