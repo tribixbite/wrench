@@ -62,17 +62,24 @@ export const AvailabilityPostResponse = z.object({
 // ---------------------------------------------------------------------------
 
 /** Request body for POST /api/bookings/create */
-export const BookingCreateBody = z.object({
+export const BookingCreateBody = z
+  .object({
   bayNumber: z.number().int().min(1).max(5),
   bayType: z.enum(['flat', 'hoist']),
   hours: z.number().int().min(1).max(8),
   startAt: z.string().datetime(),
-  /** Card-on-file ID OR a single-use card nonce from Web Payments SDK tokenize */
-  sourceId: z.string().min(1),
+  /**
+   * Card-on-file ID OR a single-use card nonce from Web Payments SDK tokenize.
+   * Optional only with useGiftCard (when the gift card balance covers it all).
+   */
+  sourceId: z.string().min(1).optional(),
   /** When true and sourceId is a nonce, save the card to the customer for future bookings */
   saveCard: z.boolean().optional(),
+  /** Pay from the member's linked gift card balance first; sourceId covers any remainder */
+  useGiftCard: z.boolean().optional(),
   note: z.string().max(500).optional()
-});
+  })
+  .refine((b) => b.useGiftCard || !!b.sourceId, { message: 'Choose a card to pay with', path: ['sourceId'] });
 
 /** Response for POST /api/bookings/create */
 export const BookingCreateResponse = z.object({
@@ -80,7 +87,9 @@ export const BookingCreateResponse = z.object({
   orderId: z.string(),
   paymentId: z.string(),
   amountCents: z.number().int(),
-  savedCardId: z.string().optional()
+  savedCardId: z.string().optional(),
+  giftCardCents: z.number().int().optional(),
+  cardCents: z.number().int().optional()
 });
 
 // ---------------------------------------------------------------------------
@@ -113,7 +122,8 @@ export const BookingCancelBody = z.object({
 /** Response for POST /api/bookings/cancel */
 export const BookingCancelResponse = z.object({
   bookingId: z.string(),
-  refundedCents: z.number().int().optional()
+  refundedCents: z.number().int().optional(),
+  giftCardRefundCents: z.number().int().optional()
 });
 
 // ---------------------------------------------------------------------------

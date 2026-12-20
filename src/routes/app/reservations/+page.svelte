@@ -54,7 +54,7 @@
   let bookingState  = $state<'idle' | 'confirming' | 'paying' | 'booking' | 'success' | 'error'>('idle');
   let bookingId     = $state<string | null>(null);
   let bookingError  = $state<string | null>(null);
-  let lastReceipt   = $state<{ amountCents: number; cardSaved: boolean } | null>(null);
+  let lastReceipt   = $state<{ amountCents: number; cardSaved: boolean; giftCardCents: number } | null>(null);
 
   let upcomingBookings = $state<Booking[]>([]);
   let bookingsLoading  = $state(true);
@@ -156,7 +156,7 @@
     }
   }
 
-  async function confirmAndPay(payload: { sourceId: string; saveCard: boolean }) {
+  async function confirmAndPay(payload: { sourceId?: string; saveCard: boolean; useGiftCard: boolean }) {
     if (!selectedSlot) return;
     bookingState = 'booking';
     bookingError = null;
@@ -172,6 +172,7 @@
           startAt: selectedSlot.startAt,
           sourceId: payload.sourceId,
           saveCard: payload.saveCard,
+          useGiftCard: payload.useGiftCard || undefined,
           note: workNote() || undefined
         })
       });
@@ -180,13 +181,14 @@
       }
       const json = await res.json();
       bookingId = json.bookingId;
-      lastReceipt = { amountCents: json.amountCents ?? 0, cardSaved: !!json.savedCardId };
+      lastReceipt = { amountCents: json.amountCents ?? 0, cardSaved: !!json.savedCardId, giftCardCents: json.giftCardCents ?? 0 };
       bookingState = 'success';
       track('booking-confirmed', {
         bayType: selectedBayType,
         hours: selectedHours,
         priceCents: json.amountCents ?? 0,
-        savedNewCard: !!json.savedCardId
+        savedNewCard: !!json.savedCardId,
+        giftCardCents: json.giftCardCents ?? 0
       });
       void fetchUpcoming();
     } catch (e: unknown) {
@@ -236,9 +238,14 @@
       }
       const data = await res.json().catch(() => ({}));
       const refunded = data.refundedCents ?? 0;
-      cancelToast = refunded > 0
-        ? `Cancelled. ${formatPrice(refunded)} refunded to your card.`
-        : 'Cancelled.';
+      const toGift = data.giftCardRefundCents ?? 0;
+      cancelToast = refunded <= 0
+        ? 'Cancelled.'
+        : toGift <= 0
+          ? `Cancelled. ${formatPrice(refunded)} refunded to your card.`
+          : toGift >= refunded
+            ? `Cancelled. ${formatPrice(refunded)} is back on your gift card balance.`
+            : `Cancelled. ${formatPrice(toGift)} back on your gift card balance and ${formatPrice(refunded - toGift)} refunded to your card.`;
       cancelTargetId = null;
       track('booking-cancelled', { refundedCents: refunded });
       await fetchUpcoming();
@@ -386,7 +393,7 @@
             >
               <p id="cancel-confirm-title-{b.id}" class="cancel-confirm-title">Cancel this booking?</p>
               <p class="cancel-confirm-body">
-                Your card will be refunded the full amount ({hoursUntil(b.startAt)}h until start).
+                You'll get a full refund, back to how you paid ({hoursUntil(b.startAt)}h until start).
                 Press <kbd>Esc</kbd> to keep it.
               </p>
               {#if cancelError}
@@ -430,7 +437,13 @@
         <h3 class="result-title">Bay reserved!</h3>
         <p class="result-sub">
           {#if lastReceipt}
-            Charged {formatPrice(lastReceipt.amountCents)}{lastReceipt.cardSaved ? ' · card saved for next time' : ''}.
+            {#if lastReceipt.giftCardCents >= lastReceipt.amountCents}
+              Paid {formatPrice(lastReceipt.amountCents)} from your gift card balance.
+            {:else if lastReceipt.giftCardCents > 0}
+              Paid {formatPrice(lastReceipt.giftCardCents)} from your gift card balance and charged {formatPrice(lastReceipt.amountCents - lastReceipt.giftCardCents)} to your card{lastReceipt.cardSaved ? ' · card saved for next time' : ''}.
+            {:else}
+              Charged {formatPrice(lastReceipt.amountCents)}{lastReceipt.cardSaved ? ' · card saved for next time' : ''}.
+            {/if}
           {/if}
           Booking #{bookingId?.slice(0, 8)} confirmed.
         </p>

@@ -72,3 +72,5 @@ export const authLimiter = new RateLimiter({ limit: 10, windowMs: 15 * 60_000 })
 export const verifyResendLimiter = new RateLimiter({ limit: 5, windowMs: 60_000 });
 export const membershipLimiter = new RateLimiter({ limit: 5, windowMs: 60 * 60_000 });
 export const waitlistLimiter = new RateLimiter({ limit: 5, windowMs: 60 * 60_000 });
+/** Adding a gift card by number: 8 tries per member per hour (stops number guessing). */
+export const giftCardLimiter = new RateLimiter({ limit: 8, windowMs: 60 * 60_000 });

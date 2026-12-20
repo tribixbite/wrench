@@ -3,16 +3,18 @@ import { json, error } from '@sveltejs/kit';
 import { nanoid } from 'nanoid';
 import { square } from '$lib/server/square';
 import { BookingCancelBody } from '$lib/schemas/api';
+import { refundBookingOrder } from '$lib/server/booking-refunds';
 
 /**
  * POST /api/bookings/cancel
  * Body: { bookingId }
- * Returns: { bookingId, refundedCents? }
+ * Returns: { bookingId, refundedCents?, giftCardRefundCents? }
  *
  * Policy: free cancel up to 24 hours before the booking start_at; inside the
  * 24h window we refuse with HTTP 422 so the member knows it's a policy block,
- * not a technical error. If the booking has an attached order with a captured
- * payment, we issue an automatic full refund on cancel.
+ * not a technical error. If the booking has an attached order with captured
+ * payment(s), we issue an automatic full refund on cancel — each payment back
+ * to where it came from (card, or gift card balance). See booking-refunds.ts.
  *
  * Security: we re-fetch the booking from Square and verify customer_id
  * matches the current user's squareCustomerId — preventing one member from
@@ -84,27 +86,18 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     throw error(502, 'Couldn\'t cancel through Square — please try again in a moment');
   }
 
-  // If the booking note carries our `[order:X|payment:Y]` tag, refund the captured payment
+  // If the booking note carries our `[order:X|payment:Y]` tag, refund what was paid
   let refundedCents = 0;
+  let giftCardRefundCents = 0;
   const tag = (booking.customerNote ?? '').match(/\[order:([^|]+)\|payment:([^\]]+)\]/);
   if (tag) {
     const [, orderId, paymentId] = tag;
     try {
-      const order = await square.orders.get({ orderId });
-      const total = Number(order.order?.totalMoney?.amount ?? 0);
-      const currency = order.order?.totalMoney?.currency ?? 'USD';
-      if (total > 0) {
-        const refund = await square.refunds.refundPayment({
-          idempotencyKey: nanoid(),
-          paymentId,
-          amountMoney: { amount: BigInt(total), currency },
-          reason: 'Member cancelled booking'
-        });
-        if (refund.refund?.status === 'PENDING' || refund.refund?.status === 'COMPLETED' || refund.refund?.status === 'APPROVED') {
-          refundedCents = total;
-        } else {
-          console.warn('[bookings/cancel] refund status:', refund.refund?.status);
-        }
+      const r = await refundBookingOrder(orderId, paymentId);
+      refundedCents = r.refundedCents;
+      giftCardRefundCents = r.giftCardRefundCents;
+      if (r.failed.length) {
+        console.error(`[bookings/cancel] REFUND NEEDS FOLLOW-UP booking=${bookingId} payments=${r.failed.join(',')}`);
       }
     } catch (e) {
       console.error('[bookings/cancel] refund failed:', e instanceof Error ? e.message : e);
@@ -115,5 +108,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   // Use cancelled booking version to acknowledge it (silences unused warning)
   void cancelled;
 
-  return json({ bookingId, refundedCents: refundedCents || undefined });
+  return json({
+    bookingId,
+    refundedCents: refundedCents || undefined,
+    giftCardRefundCents: giftCardRefundCents || undefined
+  });
 };

@@ -4,17 +4,25 @@ import { square, LOCATION_ID, BAYS, BAY_VARIATIONS, BAY_HOURLY_RATE, BAY_TYPE_LA
 import { nanoid } from 'nanoid';
 import { BookingCreateBody } from '$lib/schemas/api';
 import { getBayAvailability, isBayBookable, pausedMessage } from '$lib/server/bay-availability';
+import { authorizeWithGiftCards, captureSplit, cancelPayments, CheckoutError } from '$lib/server/split-checkout';
 
 /**
  * POST /api/bookings/create — book a bay AND charge for it atomically.
  *
  * Body: {
  *   bayNumber, bayType, hours: 1-8, startAt: ISO,
- *   sourceId,          // card_on_file id OR a card nonce from Web Payments SDK
+ *   sourceId?,         // card_on_file id OR a card nonce from Web Payments SDK
+ *                      // (optional only when useGiftCard covers the full amount)
  *   saveCard?,         // when true and sourceId is a nonce, save it for next time
+ *   useGiftCard?,      // pay from the member's linked gift card balance first
  *   note?
  * }
- * Returns: { bookingId, orderId, paymentId, amountCents, savedCardId? }
+ * Returns: { bookingId, orderId, paymentId, amountCents, savedCardId?, giftCardCents?, cardCents? }
+ *
+ * useGiftCard takes a separate path (the `if (useGiftCard)` block below and
+ * $lib/server/split-checkout): payments are only set aside, the booking is
+ * made, then the order is paid — any failure releases the funds instead of
+ * refunding. The card-only flow is unchanged.
  *
  * Flow (all-or-nothing):
  *   1. Validate inputs + bay/service config
@@ -45,7 +53,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   try { body = await request.json(); } catch { throw error(400, 'Invalid request body'); }
   const parsed = BookingCreateBody.safeParse(body);
   if (!parsed.success) throw error(400, parsed.error.issues[0].message);
-  const { bayNumber, bayType, hours, startAt, sourceId, saveCard, note } = parsed.data;
+  const { bayNumber, bayType, hours, startAt, sourceId, saveCard, useGiftCard, note } = parsed.data;
 
   const bay = BAYS.find(b => b.id === bayNumber && b.type === bayType);
   if (!bay) throw error(400, `${BAY_TYPE_LABEL[bayType] ?? 'Bay'} ${bayNumber} doesn't exist — pick from the list`);
@@ -112,7 +120,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   // 4. (optional) save the card on the customer
   let savedCardId: string | undefined;
   let chargeSourceId = sourceId;
-  if (saveCard && sourceId.startsWith('cnon:')) {
+  if (saveCard && sourceId?.startsWith('cnon:')) {
     try {
       const saved = await square.cards.create({
         idempotencyKey: nanoid(),
@@ -127,6 +135,77 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       console.error('[bookings/create] save card failed (continuing with nonce):', err instanceof Error ? err.message : err);
     }
   }
+
+  const bookingNote = note ?? `${BAY_TYPE_LABEL[bayType]} ${bay.id} — ${hours}h`;
+  const createBooking = async (paymentId: string) => {
+    const booking = await square.bookings.create({
+      idempotencyKey: nanoid(),
+      booking: {
+        locationId: LOCATION_ID,
+        customerId,
+        // Tag with order+payment IDs so cancel/refund can find them
+        customerNote: `[order:${orderId}|payment:${paymentId}] ${bookingNote}`,
+        startAt,
+        appointmentSegments: [{
+          serviceVariationId,
+          teamMemberId: bay.teamMemberId,
+          serviceVariationVersion: BigInt(0)
+        }]
+      }
+    });
+    if (!booking.booking?.id) throw new Error('Square returned no booking ID');
+    return booking.booking;
+  };
+
+  // Gift card balance path (split payment). Card-only checkout continues below.
+  if (useGiftCard) {
+    let auth;
+    try {
+      auth = await authorizeWithGiftCards({ orderId, customerId, amountCents: expectedCents, cardSourceId: chargeSourceId });
+    } catch (err) {
+      if (err instanceof CheckoutError) throw error(err.status, err.message);
+      console.error('[bookings/create] gift card checkout failed:', err instanceof Error ? err.message : err);
+      throw error(502, "Payment didn't go through — nothing was charged. Please try again.");
+    }
+
+    let booking;
+    try {
+      booking = await createBooking(auth.payments[0].id);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[bookings/create] booking create failed (gift card path), releasing funds:', msg);
+      await cancelPayments(auth.payments);
+      if (/conflict|overlap|unavailable/i.test(msg)) {
+        throw error(409, `${bay.label} just got booked by someone else — nothing was charged. Pick another slot.`);
+      }
+      throw error(502, "Booking didn't go through — nothing was charged. Please try again.");
+    }
+
+    try {
+      await captureSplit(orderId, auth.payments);
+    } catch (err) {
+      console.error('[bookings/create] PayOrder failed, cancelling booking + releasing funds:', err instanceof Error ? err.message : err);
+      try {
+        await square.bookings.cancel({ bookingId: booking.id!, idempotencyKey: nanoid(), bookingVersion: Number(booking.version ?? 0) });
+      } catch (cancelErr) {
+        console.error(`[bookings/create] BOOKING CANCEL ALSO FAILED booking=${booking.id} — manual cleanup needed:`, cancelErr);
+      }
+      await cancelPayments(auth.payments);
+      throw error(502, "Payment didn't go through — nothing was charged. Please try again.");
+    }
+
+    return json({
+      bookingId: booking.id,
+      orderId,
+      paymentId: auth.payments[0].id,
+      amountCents: expectedCents,
+      savedCardId,
+      giftCardCents: auth.giftCardCents,
+      cardCents: auth.cardCents
+    });
+  }
+
+  if (!chargeSourceId) throw error(400, 'Choose a card to pay with');
 
   // 5. Capture payment
   let paymentId: string;

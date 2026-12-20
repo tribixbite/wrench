@@ -17,6 +17,14 @@ import {
   SubscriptionAccessError,
   type MemberSubscription
 } from '$lib/server/member-subscriptions';
+import {
+  listMemberGiftCards,
+  addGiftCard,
+  removeGiftCard,
+  GiftCardError,
+  type GiftCardSummary
+} from '$lib/server/gift-cards';
+import { giftCardLimiter } from '$lib/server/rate-limit';
 
 /** The member's Square customer ID, using the same linking rules as the dashboard. */
 async function memberCustomerId(user: NonNullable<App.Locals['user']>): Promise<string | null> {
@@ -30,22 +38,73 @@ export const load: PageServerLoad = async ({ locals }) => {
     ? await db.select().from(vehicles).where(eq(vehicles.userId, user.id))
     : [];
 
-  // Membership subscriptions for the self-service cancel section.
+  // Membership subscriptions for the self-service cancel section,
+  // and gift cards on the account (used as balance at bay checkout).
   let memberships: MemberSubscription[] = [];
   let membershipError = false;
+  let giftCards: GiftCardSummary[] = [];
+  let giftCardsError = false;
   if (user) {
+    let customerId: string | null = null;
     try {
-      const customerId = await memberCustomerId(user);
+      customerId = await memberCustomerId(user);
       if (customerId) memberships = await listMemberSubscriptions(customerId);
     } catch (err) {
       console.error('[profile] membership lookup failed:', err instanceof Error ? err.message : err);
       membershipError = true;
     }
+    if (customerId) {
+      try {
+        giftCards = await listMemberGiftCards(customerId);
+      } catch (err) {
+        console.error('[profile] gift card lookup failed:', err instanceof Error ? err.message : err);
+        giftCardsError = true;
+      }
+    }
   }
-  return { user, vehicles: userVehicles, memberships, membershipError };
+  return { user, vehicles: userVehicles, memberships, membershipError, giftCards, giftCardsError };
 };
 
 export const actions: Actions = {
+  addGiftCard: async ({ request, locals }) => {
+    if (!locals.user) return fail(401, { giftError: 'Not authenticated' });
+    const gan = (await request.formData()).get('gan')?.toString() ?? '';
+    if (!gan.trim()) return fail(400, { giftError: 'Enter your gift card number.' });
+    if (giftCardLimiter.isLimited(locals.user.id)) {
+      return fail(429, { giftError: 'Too many tries. Please wait an hour, or ask us at the front desk.' });
+    }
+    try {
+      const customerId = await memberCustomerId(locals.user);
+      if (!customerId) {
+        return fail(400, { giftError: `Your account isn't set up for payments yet. Please email ${privateEnv.SUPPORT_EMAIL ?? publicEnv.PUBLIC_SUPPORT_EMAIL ?? 'info@thewrench.club'}.` });
+      }
+      const card = await addGiftCard(customerId, gan);
+      console.log(`[profile] gift card linked user=${locals.user.id} card=…${card.last4}`);
+      return { giftAdded: card.last4 };
+    } catch (err) {
+      if (err instanceof GiftCardError) return fail(400, { giftError: err.message });
+      console.error('[profile] add gift card failed:', err instanceof Error ? err.message : err);
+      return fail(502, { giftError: "Couldn't add your gift card right now. Please try again." });
+    }
+  },
+
+  removeGiftCard: async ({ request, locals }) => {
+    if (!locals.user) return fail(401, { giftError: 'Not authenticated' });
+    const giftCardId = (await request.formData()).get('giftCardId')?.toString() ?? '';
+    if (!giftCardId) return fail(400, { giftError: 'Missing gift card.' });
+    try {
+      const customerId = await memberCustomerId(locals.user);
+      if (!customerId) return fail(404, { giftError: 'That gift card is not on your account.' });
+      await removeGiftCard(customerId, giftCardId);
+      console.log(`[profile] gift card unlinked user=${locals.user.id} card=${giftCardId}`);
+      return { giftRemoved: true };
+    } catch (err) {
+      if (err instanceof GiftCardError) return fail(400, { giftError: err.message });
+      console.error('[profile] remove gift card failed:', err instanceof Error ? err.message : err);
+      return fail(502, { giftError: "Couldn't remove that gift card right now. Please try again." });
+    }
+  },
+
   cancelMembership: async ({ request, locals }) => {
     if (!locals.user) return fail(401, { membershipError: 'Not authenticated' });
     const subscriptionId = (await request.formData()).get('subscriptionId')?.toString() ?? '';

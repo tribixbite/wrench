@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { User, Mail, Shield, Sun, Moon, Monitor, Car, Trash2, Plus, Pencil, X, Eye, EyeOff, CreditCard } from 'lucide-svelte';
+  import { User, Mail, Shield, Sun, Moon, Monitor, Car, Trash2, Plus, Pencil, X, Eye, EyeOff, CreditCard, Gift } from 'lucide-svelte';
   import BackLink from '$lib/components/app/BackLink.svelte';
   import { onMount } from 'svelte';
   import { enhance } from '$app/forms';
@@ -21,14 +21,24 @@
     cancelActionId: string | null;
   }
 
+  interface GiftCardRow {
+    id: string;
+    last4: string;
+    balanceCents: number;
+    active: boolean;
+  }
+
   interface Props {
     data: {
       user: App.Locals['user'];
       vehicles: VehicleRow[];
       memberships: MembershipRow[];
       membershipError: boolean;
+      giftCards: GiftCardRow[];
+      giftCardsError: boolean;
     };
     form: {
+      giftError?: string; giftAdded?: string; giftRemoved?: boolean;
       membershipError?: string; membershipCancelled?: boolean; membershipResumed?: boolean; endsOn?: string | null;
       error?: string; success?: boolean;
       nameError?: string; nameSuccess?: boolean;
@@ -77,6 +87,20 @@
     if (c === 'MONTHLY') return 'Monthly';
     return c ? c.charAt(0) + c.slice(1).toLowerCase() : '';
   }
+
+  // ── Gift cards (balance used at bay checkout) ──
+  let giftBusy = $state(false);
+  const giftTotal = $derived(data.giftCards.filter((g) => g.active).reduce((s, g) => s + g.balanceCents, 0));
+  function money(cents: number): string {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+  }
+  const giftEnhance = () => {
+    giftBusy = true;
+    return async ({ update }: { update: () => Promise<void> }) => {
+      await update();
+      giftBusy = false;
+    };
+  };
 
   const membershipEnhance = () => {
     membershipBusy = true;
@@ -276,6 +300,71 @@
         </div>
       {/each}
     {/if}
+  </div>
+
+  <!-- Gift cards -->
+  <div class="settings-card card" id="gift-cards">
+    <h2 class="settings-title">Gift Cards</h2>
+    <p class="settings-sub">
+      Add a Wrench Club gift card once and you can use its balance when you book a bay.
+      The card still works at the front desk too.
+    </p>
+
+    {#if form?.giftError}
+      <div class="form-error" role="alert">{form.giftError}</div>
+    {/if}
+    {#if form?.giftAdded}
+      <p class="field-success member-msg" role="status">Gift card ending in {form.giftAdded} added to your account.</p>
+    {/if}
+    {#if form?.giftRemoved}
+      <p class="field-success member-msg" role="status">Gift card removed from your account. Its balance is unchanged.</p>
+    {/if}
+
+    {#if data.giftCardsError}
+      <p class="member-note">We couldn't load your gift cards right now. Please refresh.</p>
+    {:else if data.giftCards.length > 0}
+      <div class="gift-total">
+        <span>Available balance</span>
+        <strong>{money(giftTotal)}</strong>
+      </div>
+      <ul class="gift-list">
+        {#each data.giftCards as g (g.id)}
+          <li class="gift-item">
+            <Gift size={16} style="color: var(--accent); flex-shrink: 0;" />
+            <span class="gift-num">Gift card •••• {g.last4}</span>
+            {#if !g.active}<span class="member-badge paused">Inactive</span>{/if}
+            <span class="gift-bal">{money(g.balanceCents)}</span>
+            <form method="POST" action="?/removeGiftCard" use:enhance={giftEnhance}>
+              <input type="hidden" name="giftCardId" value={g.id} />
+              <button type="submit" class="cancel-link" disabled={giftBusy} aria-label="Remove gift card ending in {g.last4}">
+                Remove
+              </button>
+            </form>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    <form method="POST" action="?/addGiftCard" use:enhance={giftEnhance} class="gift-add">
+      <label for="gift-gan" class="info-label">Add a gift card</label>
+      <div class="gift-add-row">
+        <input
+          id="gift-gan"
+          name="gan"
+          class="input input-sm"
+          inputmode="numeric"
+          autocomplete="off"
+          spellcheck="false"
+          maxlength="24"
+          placeholder="Gift card number"
+          required
+        />
+        <button type="submit" class="btn btn-primary btn-sm" disabled={giftBusy}>
+          {giftBusy ? 'Adding…' : 'Add'}
+        </button>
+      </div>
+      <p class="member-note">The number is on the back of the card, or in your eGift email.</p>
+    </form>
   </div>
 
   <!-- My Vehicles -->
@@ -773,6 +862,27 @@
   }
   .cancel-q { font-size: 0.9375rem; font-weight: 700; color: var(--text-primary); margin: 0; }
   .cancel-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem; }
+
+  .gift-total {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 0.75rem 1rem; margin-bottom: 0.75rem;
+    background: var(--accent-muted); border: 1px solid var(--accent-border);
+    border-radius: 0.625rem;
+    font-size: 0.875rem; color: var(--text-secondary);
+  }
+  .gift-total strong { font-size: 1.25rem; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .gift-list { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.375rem; }
+  .gift-item {
+    display: flex; align-items: center; gap: 0.625rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--border); border-radius: 0.5rem;
+    font-size: 0.875rem;
+  }
+  .gift-num { color: var(--text-primary); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .gift-bal { margin-left: auto; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .gift-add { display: flex; flex-direction: column; gap: 0.375rem; }
+  .gift-add-row { display: flex; gap: 0.5rem; }
+  .gift-add-row .input { flex: 1; min-width: 0; }
 
   .btn-danger { background: #dc2626; color: #fff; border: 1px solid #dc2626; }
   .btn-danger:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
